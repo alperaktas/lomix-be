@@ -5,6 +5,7 @@ import { generateCallToken } from '@/lib/agora';
 import { getSetting } from '@/lib/app-settings';
 import { syncLevel } from '@/lib/level';
 import { areFriends, hasReplied } from '@/lib/message-billing';
+import { isStreamer } from '@/lib/publisher';
 import { sendPushToUsers } from '@/lib/push';
 import { afterResponse, notifyUser } from '@/lib/user-notify';
 import { isWalletBlocked, WALLET_BLOCK_MESSAGES } from '@/lib/wallet-guard';
@@ -208,8 +209,8 @@ async function chargeMinute(call: CallRow): Promise<'ok' | 'race' | 'insufficien
                 data.walletTxId = row.id;
             }
 
-            const receiver = await tx.user.findUnique({ where: { id: call.receiverId }, select: { isBroadcaster: true } });
-            const diamonds = receiver?.isBroadcaster ? Math.floor(price * (1 - call.commissionRate / 100)) : 0;
+            const receiver = await tx.user.findUnique({ where: { id: call.receiverId }, select: { isBroadcaster: true, role: true } });
+            const diamonds = receiver && isStreamer(receiver) ? Math.floor(price * (1 - call.commissionRate / 100)) : 0;
             if (diamonds > 0) {
                 await tx.wallet.upsert({
                     where: { userId: call.receiverId },
@@ -359,9 +360,10 @@ export async function incomingCall(userId: number): Promise<CallRow | null> {
 /** Istemciye donen govde. Agora bilgisi yalnizca gorusme suruyorsa ve odenmis sure icin verilir. */
 export async function callPayload(call: CallRow, userId: number) {
     const isCaller = call.callerId === userId;
-    const [peer, wallet] = await Promise.all([
+    const [peer, wallet, me] = await Promise.all([
         prisma.user.findUnique({ where: { id: isCaller ? call.receiverId : call.callerId }, select: userSelect }),
         isCaller ? prisma.wallet.findUnique({ where: { userId }, select: { balance: true } }) : null,
+        isCaller ? null : prisma.user.findUnique({ where: { id: userId }, select: { isBroadcaster: true, role: true } }),
     ]);
 
     let agora = null;
@@ -387,7 +389,8 @@ export async function callPayload(call: CallRow, userId: number) {
         price_per_min: call.pricePerMin,
         coin_spent: isCaller ? call.coinSpent : null,
         balance: isCaller ? wallet?.balance ?? 0 : null,
-        diamonds_earned: isCaller ? null : call.diamondsEarned,
+        // Yalniz aranan yayinci kazanir; digerlerinde null doner ve ekranda gosterilmez.
+        diamonds_earned: me && isStreamer(me) ? call.diamondsEarned : null,
         ring_seconds: RING_MS / 1000,
         peer: peer ? { id: String(peer.id), name: callUserName(peer), avatar_url: peer.avatar?.trim() || '' } : null,
         agora,
