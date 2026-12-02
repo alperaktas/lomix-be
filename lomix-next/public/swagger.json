@@ -1255,6 +1255,173 @@
         }
       }
     },
+    "/api/mobile/call/accept": {
+      "post": {
+        "summary": "Gelen aramayı kabul et",
+        "description": "İlk dakikanın ücreti arayandan kesilir. Yanıttaki agora bilgisiyle kanala girilir.\n",
+        "tags": [
+          "Mobile Call"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "call_id": {
+                    "type": "string",
+                    "description": "Arama"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Kabul edildi"
+          }
+        }
+      }
+    },
+    "/api/mobile/call/end": {
+      "post": {
+        "summary": "Aramayı iptal et, reddet veya bitir",
+        "description": "Çalarken arayan için iptal, aranan için ret (reason=busy meşgul). Görüşmede kapatma.\n",
+        "tags": [
+          "Mobile Call"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "call_id": {
+                    "type": "string",
+                    "description": "Arama"
+                  },
+                  "reason": {
+                    "type": "string",
+                    "description": "Opsiyonel, busy"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Bitirildi"
+          }
+        }
+      }
+    },
+    "/api/mobile/call/incoming": {
+      "get": {
+        "summary": "Bana gelen ve çalan arama",
+        "description": "Uygulama açılınca veya öne gelince sorulur. Çalan arama yoksa data null döner.\n",
+        "tags": [
+          "Mobile Call"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Çalan arama ya da null"
+          }
+        }
+      }
+    },
+    "/api/mobile/call/start": {
+      "post": {
+        "summary": "1v1 arama başlat",
+        "description": "Arananın cihazlarına zil (FCM data, type=incoming_call) gider. Dönen call_id ile call/status 2 saniyede bir sorulur.\nHata gövdesinde error_code: BUSY, ALREADY_IN_CALL, BLOCKED, REPLY_REQUIRED, INSUFFICIENT_BALANCE.\n",
+        "tags": [
+          "Mobile Call"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "user_id": {
+                    "type": "string",
+                    "description": "Aranacak kullanıcı"
+                  },
+                  "type": {
+                    "type": "string",
+                    "description": "voice veya video"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Arama başlatıldı"
+          }
+        }
+      }
+    },
+    "/api/mobile/call/status": {
+      "post": {
+        "summary": "Arama durumu (ücreti işler, token yeniler)",
+        "description": "Çalarken 2, görüşmede 5 saniyede bir çağrılır. 30 saniye çağırmayan taraf kopmuş sayılır.\nGörüşme sürerken agora.token ödenmiş süre için yenilenir.\n",
+        "tags": [
+          "Mobile Call"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "call_id": {
+                    "type": "string",
+                    "description": "Arama"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Durum"
+          }
+        }
+      }
+    },
     "/api/mobile/chat/messages": {
       "get": {
         "summary": "İki Kullanıcı Arasındaki Mesajlar",

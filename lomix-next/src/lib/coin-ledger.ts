@@ -19,7 +19,7 @@ export const COIN_LEDGER = Prisma.sql`
                 LIMIT 1))
             ELSE t.from_user_id END AS user_id,
         CASE WHEN t.type IN ('admin_coin_add', 'admin_coin_remove') THEN t.from_user_id
-             WHEN t.type = 'message' THEN t.to_user_id
+             WHEN t.type IN ('message', 'voice_call', 'video_call') THEN t.to_user_id
              ELSE NULL END AS other_id,
         t.description AS description
     FROM wallet_transactions t
@@ -44,4 +44,6 @@ export const COIN_TYPE_LABELS: Record<string, string> = {
     gift: 'Hediye',
     story_purchase: 'Hikaye',
     message: 'Mesaj Ücreti',
+    voice_call: '1v1 Sesli Arama',
+    video_call: '1v1 Görüntülü Arama',
 };

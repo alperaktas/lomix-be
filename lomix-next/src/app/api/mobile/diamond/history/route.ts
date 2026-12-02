@@ -9,6 +9,8 @@ const LIMIT = 200;
 /** Elmas kazancı sayılan işlem türleri ve ekranda görünen metinleri. Bonus/görev kazançları bu listede olmadığı için gelmez. */
 const TX_LABELS: Record<string, { from: string; item: string }> = {
     message_earning: { from: 'Mesaj kazancı', item: 'Ücretli mesaj' },
+    voice_call_earning: { from: 'Arama kazancı', item: '1v1 sesli arama' },
+    video_call_earning: { from: 'Arama kazancı', item: '1v1 görüntülü arama' },
     agency_prim: { from: 'Ajans primi', item: 'Prim' },
     withdraw_refund: { from: 'Çekim iadesi', item: 'İade' },
 };
@@ -125,7 +127,7 @@ export async function POST(request: Request) {
         const [todayGifts, todayRoomGifts, todayTx] = await Promise.all([
             prisma.giftLog.aggregate({ where: { receiverId: authId, createdAt: { gte: todayStart } }, _sum: { diamondAmount: true } }),
             prisma.giftLog.aggregate({ where: { receiverId: null, room: { ownerId: authId }, createdAt: { gte: todayStart } }, _sum: { diamondAmount: true } }),
-            prisma.diamondTransaction.aggregate({ where: { userId: authId, type: { in: ['message_earning', 'agency_prim'] }, createdAt: { gte: todayStart } }, _sum: { diamondAmount: true } }),
+            prisma.diamondTransaction.aggregate({ where: { userId: authId, type: { in: ['message_earning', 'voice_call_earning', 'video_call_earning', 'agency_prim'] }, createdAt: { gte: todayStart } }, _sum: { diamondAmount: true } }),
         ]);
         const dailyIncome = (todayGifts._sum.diamondAmount ?? 0) + (todayRoomGifts._sum.diamondAmount ?? 0) + (todayTx._sum.diamondAmount ?? 0);
 

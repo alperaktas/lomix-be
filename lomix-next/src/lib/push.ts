@@ -20,6 +20,15 @@ export interface PushPayload {
     data?: Record<string, string | undefined | null>;
 }
 
+export interface PushOptions {
+    validateOnly?: boolean;
+    concurrency?: number;
+    /** Sistem bildirimi olusturulmaz; uygulama veriyi kendisi isler (gelen arama). */
+    dataOnly?: boolean;
+    /** Bu sureden sonra teslim edilmez. */
+    ttlSeconds?: number;
+}
+
 export const ANDROID_CHANNEL_ID = 'lomix_activity_notifications';
 
 let cachedAccount: ServiceAccount | null | undefined;
@@ -83,7 +92,7 @@ async function sendToToken(
     accessToken: string,
     deviceToken: string,
     payload: PushPayload,
-    validateOnly: boolean
+    options: PushOptions
 ): Promise<SendResult> {
     const data: Record<string, string> = {};
     for (const [key, value] of Object.entries(payload.data ?? {})) {
@@ -95,12 +104,16 @@ async function sendToToken(
             method: 'POST',
             headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
             body: JSON.stringify({
-                validate_only: validateOnly,
+                validate_only: options.validateOnly === true,
                 message: {
                     token: deviceToken,
-                    notification: { title: payload.title, body: payload.body },
+                    ...(options.dataOnly ? {} : { notification: { title: payload.title, body: payload.body } }),
                     data,
-                    android: { priority: 'HIGH', notification: { channel_id: ANDROID_CHANNEL_ID } },
+                    android: {
+                        priority: 'HIGH',
+                        ...(options.ttlSeconds !== undefined ? { ttl: `${options.ttlSeconds}s` } : {}),
+                        ...(options.dataOnly ? {} : { notification: { channel_id: ANDROID_CHANNEL_ID } }),
+                    },
                 },
             }),
             signal: AbortSignal.timeout(8000),
@@ -127,7 +140,7 @@ async function sendToToken(
 export async function sendPushToUsers(
     userIds: number[],
     payload: PushPayload | ((userId: number) => PushPayload),
-    options: { validateOnly?: boolean; concurrency?: number } = {}
+    options: PushOptions = {}
 ): Promise<{ sent: number; removed: number; failed: number }> {
     const result = { sent: 0, removed: 0, failed: 0 };
     const account = getServiceAccount();
@@ -155,7 +168,7 @@ export async function sendPushToUsers(
         while (next < devices.length) {
             const device = devices[next++];
             const body = typeof payload === 'function' ? payload(device.userId) : payload;
-            const outcome = await sendToToken(account, accessToken, device.token, body, options.validateOnly === true);
+            const outcome = await sendToToken(account, accessToken, device.token, body, options);
             if (outcome === 'ok') result.sent++;
             else if (outcome === 'invalid') invalidIds.push(device.id);
             else result.failed++;

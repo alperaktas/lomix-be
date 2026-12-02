@@ -29,6 +29,8 @@ const KEY_META: Record<string, { icon: React.ElementType; unit: string; min: num
     gift_commission_rate:     { icon: Percent,       unit: "%",       min: 0,  max: 100, description: "Hediye tutarından kesilecek komisyon yüzdesi. Kalan yayıncının elmas bakiyesine eklenir." },
     voice_call_price_per_min: { icon: Phone,         unit: "coin/dk", min: 0,  max: 9999, description: "Sesli arama başlatmak için dakika başına düşen coin maliyeti." },
     video_call_price_per_min: { icon: Video,         unit: "coin/dk", min: 0,  max: 9999, description: "Görüntülü arama başlatmak için dakika başına düşen coin maliyeti." },
+    call_commission_rate:     { icon: Percent,       unit: "%",       min: 0,  max: 100, description: "Arama ücretinden kesilecek komisyon yüzdesi. Kalan, aranan yayıncının elmas bakiyesine eklenir. Aranan yayıncı değilse elmas kazanmaz." },
+    call_reply_required:      { icon: Phone,         unit: "1/0",     min: 0,  max: 1,   description: "1 ise arayan, karşı taraf kendisine en az bir kez yazmadan arayamaz. Arkadaşlar her zaman arayabilir." },
     message_price:            { icon: MessageCircle, unit: "coin",    min: 0,  max: 9999, description: "Her mesaj gönderimi için düşülecek coin miktarı." },
     message_commission_rate:  { icon: Percent,       unit: "%",       min: 0,  max: 100,  description: "Mesaj ücretinden kesilecek komisyon yüzdesi. Kalan, cevap veren yayıncının elmas bakiyesine eklenir." },
     message_escrow_timeout_hours: { icon: MessageCircle, unit: "saat", min: 1, max: 720, description: "Yayıncı cevap vermezse havuzda bekleyen coin bu süre sonunda gönderene iade edilir." },

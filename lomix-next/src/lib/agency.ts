@@ -78,7 +78,7 @@ export async function membershipEarnings(
                     WHERE g.receiver_id IS NULL AND r.owner_id = m.user_id
                       AND g.created_at >= ${lower} AND g.created_at < ${upper}), 0)
               + COALESCE((SELECT SUM(t.diamond_amount) FROM diamond_transactions t
-                    WHERE t.user_id = m.user_id AND t.type = 'message_earning'
+                    WHERE t.user_id = m.user_id AND t.type IN ('message_earning', 'voice_call_earning', 'video_call_earning')
                       AND t.created_at >= ${lower} AND t.created_at < ${upper}), 0)
             )::float8 AS diamonds
         FROM agency_memberships m

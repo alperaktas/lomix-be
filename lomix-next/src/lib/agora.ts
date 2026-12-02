@@ -25,6 +25,11 @@ export function generateAgoraToken(channelName: string, uid: number): string {
     return token;
 }
 
+/** 1v1 arama token'i: yalniz odenmis sure icin gecerlidir, suresi dolunca Agora baglantiyi keser. */
+export function generateCallToken(channelName: string, uid: number, expireTs: number): string {
+    return RtcTokenBuilder.buildTokenWithUid(APP_ID(), APP_CERT(), channelName, uid, RtcRole.PUBLISHER, expireTs);
+}
+
 export function generateRtmToken(userId: string): string {
     const expireTs = Math.floor(Date.now() / 1000) + 86400;
     return RtmTokenBuilder.buildToken(APP_ID(), APP_CERT(), userId, expireTs);

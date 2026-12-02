@@ -76,10 +76,10 @@ export async function areFriends(a: number, b: number): Promise<boolean> {
 }
 
 /** Karsi taraf bu sohbette daha once yazmis mi. */
-async function hasReplied(senderId: number, receiverId: number): Promise<boolean> {
+export async function hasReplied(senderId: number, receiverId: number): Promise<boolean> {
     const reply = await prisma.directMessage.findFirst({
         // Hediye bildirimi cevap sayılmaz
-        where: { fromId: receiverId, toId: senderId, giftId: null },
+        where: { fromId: receiverId, toId: senderId, giftId: null, kind: { not: 'call' } },
         select: { id: true },
     });
     return !!reply;
@@ -89,7 +89,7 @@ async function hasReplied(senderId: number, receiverId: number): Promise<boolean
 async function unansweredCount(senderId: number, receiverId: number): Promise<number> {
     const lastIncoming = await prisma.directMessage.findFirst({
         // Karşı tarafın gönderdiği hediye bildirimi "cevap" sayılmaz
-        where: { fromId: receiverId, toId: senderId, giftId: null },
+        where: { fromId: receiverId, toId: senderId, giftId: null, kind: { not: 'call' } },
         orderBy: { createdAt: 'desc' },
         select: { createdAt: true },
     });
@@ -100,6 +100,7 @@ async function unansweredCount(senderId: number, receiverId: number): Promise<nu
             toId: receiverId,
             // Gönderdiğim hediyeler cevapsız mesaj limitine sayılmaz
             giftId: null,
+            kind: { not: 'call' },
             ...(lastIncoming ? { createdAt: { gt: lastIncoming.createdAt } } : {}),
         },
     });

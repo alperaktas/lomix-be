@@ -30,7 +30,7 @@ export async function PUT(req: Request) {
             if (isNaN(num) || num < 0) {
                 return ApiResponseHelper.error(`${key} için geçersiz değer.`, 400);
             }
-            if (key === 'gift_commission_rate' && num > 100) {
+            if (key.endsWith('_commission_rate') && num > 100) {
                 return ApiResponseHelper.error('Komisyon oranı 100\'den fazla olamaz.', 400);
             }
             const row = await upsertSetting(key, String(num));

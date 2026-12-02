@@ -103,6 +103,8 @@ model User {
   coinPurchases         CoinPurchase[]
   notificationReads     NotificationRead[]
   deviceTokens          DeviceToken[]
+  callsMade             Call[]               @relation("CallCaller")
+  callsReceived         Call[]               @relation("CallReceiver")
   agencyApplications    AgencyApplication[]
   complaints            Complaint[]
   agencyMemberships     AgencyMembership[]
@@ -1050,6 +1052,34 @@ model DeviceToken {
 
   @@index([userId])
   @@map("device_tokens")
+}
+
+model Call {
+  id             Int       @id @default(autoincrement())
+  callerId       Int       @map("caller_id")
+  receiverId     Int       @map("receiver_id")
+  type           String
+  channel        String    @unique
+  status         String    @default("ringing")
+  endReason      String?   @map("end_reason")
+  pricePerMin    Int       @map("price_per_min")
+  commissionRate Float     @default(0) @map("commission_rate")
+  chargedMinutes Int       @default(0) @map("charged_minutes")
+  coinSpent      Int       @default(0) @map("coin_spent")
+  diamondsEarned Int       @default(0) @map("diamonds_earned")
+  walletTxId     Int?      @map("wallet_tx_id")
+  diamondTxId    Int?      @map("diamond_tx_id")
+  callerSeenAt   DateTime? @map("caller_seen_at")
+  receiverSeenAt DateTime? @map("receiver_seen_at")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  answeredAt     DateTime? @map("answered_at")
+  endedAt        DateTime? @map("ended_at")
+  caller         User      @relation("CallCaller", fields: [callerId], references: [id], onDelete: Cascade)
+  receiver       User      @relation("CallReceiver", fields: [receiverId], references: [id], onDelete: Cascade)
+
+  @@index([callerId, status])
+  @@index([receiverId, status])
+  @@map("calls")
 }
 
 model AgencyApplication {

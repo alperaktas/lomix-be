@@ -23,6 +23,7 @@ export const NOTIFY_EVENT_TYPES = [
     'room_request_result',
     'room_blocked',
     'mic_muted',
+    'missed_call',
     'system',
 ] as const;
 

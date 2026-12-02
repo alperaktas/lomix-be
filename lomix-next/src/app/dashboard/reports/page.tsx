@@ -42,6 +42,8 @@ const TYPE_LABELS: Record<string, { label: string; color: string }> = {
     gift: { label: 'Hediye', color: 'bg-purple-50 text-purple-700 border-purple-200' },
     story_purchase: { label: 'Hikaye', color: 'bg-blue-50 text-blue-700 border-blue-200' },
     message: { label: 'Mesaj Ücreti', color: 'bg-amber-50 text-amber-700 border-amber-200' },
+    voice_call: { label: '1v1 Sesli Arama', color: 'bg-teal-50 text-teal-700 border-teal-200' },
+    video_call: { label: '1v1 Görüntülü Arama', color: 'bg-indigo-50 text-indigo-700 border-indigo-200' },
 };
 
 const fmt = (n: number) => n.toLocaleString('tr-TR');

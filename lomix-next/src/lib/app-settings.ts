@@ -4,6 +4,8 @@ export const SETTING_DEFAULTS: Record<string, { label: string; group: string; va
     gift_commission_rate:       { label: 'Hediye Komisyon Oranı (%)', group: 'commission', value: '20' },
     voice_call_price_per_min:   { label: 'Sesli Arama Ücreti (coin/dk)',     group: 'pricing',     value: '10' },
     video_call_price_per_min:   { label: 'Görüntülü Arama Ücreti (coin/dk)', group: 'pricing',     value: '20' },
+    call_commission_rate:       { label: 'Arama Komisyon Oranı (%)',         group: 'commission',  value: '20' },
+    call_reply_required:        { label: 'Aramak İçin Karşı Taraf Yazmış Olsun (1 açık, 0 kapalı)', group: 'pricing', value: '1' },
     message_price:              { label: 'Mesaj Ücreti (coin)',              group: 'pricing',     value: '5'  },
     message_commission_rate:    { label: 'Mesaj Komisyon Oranı (%)',         group: 'commission',  value: '20' },
     message_escrow_timeout_hours: { label: 'Mesaj Coin İade Süresi (saat)',  group: 'pricing',     value: '24' },

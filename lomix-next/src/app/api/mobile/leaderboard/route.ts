@@ -167,7 +167,7 @@ export async function GET(request: Request) {
                         WHERE g.receiver_id IS NULL ${since ? Prisma.sql`AND g.created_at >= ${since.toISOString()}::timestamp` : Prisma.empty}
                     UNION ALL
                     SELECT user_id, diamond_amount AS diamonds FROM diamond_transactions
-                        WHERE type = 'message_earning' ${sinceSql}
+                        WHERE type IN ('message_earning', 'voice_call_earning', 'video_call_earning') ${sinceSql}
                 ) e
                 GROUP BY user_id
                 HAVING SUM(diamonds) > 0

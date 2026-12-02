@@ -36,7 +36,7 @@ export async function inAppEarningsSince(userId: number, since: Date): Promise<n
           + COALESCE((SELECT SUM(g.diamond_amount) FROM gift_logs g JOIN rooms r ON r.id = g.room_id
                 WHERE g.receiver_id IS NULL AND r.owner_id = ${userId} AND g.created_at >= ${iso}::timestamp), 0)
           + COALESCE((SELECT SUM(t.diamond_amount) FROM diamond_transactions t
-                WHERE t.user_id = ${userId} AND t.type = 'message_earning' AND t.created_at >= ${iso}::timestamp), 0)
+                WHERE t.user_id = ${userId} AND t.type IN ('message_earning', 'voice_call_earning', 'video_call_earning') AND t.created_at >= ${iso}::timestamp), 0)
         )::float8 AS diamonds
     `);
     return Math.round(Number(rows[0]?.diamonds ?? 0));
