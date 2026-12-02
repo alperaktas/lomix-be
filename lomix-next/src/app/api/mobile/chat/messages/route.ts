@@ -2,6 +2,7 @@ import { ApiResponseHelper } from '@/lib/api-response';
 import prisma from '@/lib/prisma';
 import { getCurrentUserId } from '@/lib/current-user';
 import { formatDmTime } from '@/lib/dm-time';
+import { callTextFor } from '@/lib/call-text';
 
 /**
  * @swagger
@@ -62,7 +63,7 @@ export async function GET(request: Request) {
             messages.map(m => ({
                 id: String(m.id),
                 type: m.giftId ? 'gift' : m.fileType ? m.fileType : m.imageUrl ? 'image' : 'text',
-                text: m.text,
+                text: callTextFor(m, userId),
                 imageUrl: m.imageUrl,
                 fileUrl: m.fileUrl,
                 gift: m.gift ? {

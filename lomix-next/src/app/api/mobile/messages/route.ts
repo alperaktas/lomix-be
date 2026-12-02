@@ -2,6 +2,7 @@ import { ApiResponseHelper } from '@/lib/api-response';
 import prisma from '@/lib/prisma';
 import { getCurrentUserId } from '@/lib/current-user';
 import { formatDmTime } from '@/lib/dm-time';
+import { callTextFor } from '@/lib/call-text';
 import { isOnline } from '@/lib/presence';
 import { normalizeGender } from '@/lib/gender';
 
@@ -70,6 +71,8 @@ export async function GET(request: Request) {
                 },
             });
 
+            const preview = lastMessage ? previewText({ ...lastMessage, text: callTextFor(lastMessage, userId) }) : '';
+
             // tik_no: 1=sent, 2=delivered(default), 3=read
             const tikNo = lastMessage?.fromId === userId
                 ? (lastMessage.isRead ? 3 : 2)
@@ -84,8 +87,8 @@ export async function GET(request: Request) {
                 user_gender: normalizeGender(conv.otherUser.gender),
                 is_online: isOnline(conv.otherUser.lastSeenAt, now),
                 last_seen_at: conv.otherUser.lastSeenAt ? conv.otherUser.lastSeenAt.toISOString() : null,
-                last_message: previewText(lastMessage),
-                message: previewText(lastMessage),
+                last_message: preview,
+                message: preview,
                 time: lastMessage ? formatDmTime(lastMessage.createdAt) : '',
                 new_message_count: unreadCount,
                 last_message_tik_no: tikNo,

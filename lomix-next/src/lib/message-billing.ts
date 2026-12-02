@@ -225,3 +225,16 @@ export async function releaseEscrowsOnReply(replierId: number, otherUserId: numb
 
     return { released: held.length, diamonds: totalDiamonds };
 }
+
+/** Gonderenin bu kisiye sirada yazacagi normal mesajin ucreti (0 = ucretsiz). Ekranda gostermek icindir. */
+export async function quoteMessagePrice(senderId: number, receiverId: number): Promise<number> {
+    const [price, friendFree, sender, friends] = await Promise.all([
+        getSetting('message_price'),
+        getSetting('friend_message_free'),
+        prisma.user.findUnique({ where: { id: senderId }, select: { isBroadcaster: true } }),
+        areFriends(senderId, receiverId),
+    ]);
+    if (friends && friendFree === 1) return 0;
+    if (sender?.isBroadcaster && await hasReplied(senderId, receiverId)) return 0;
+    return Math.max(0, price);
+}
