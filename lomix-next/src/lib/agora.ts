@@ -1,5 +1,6 @@
 import { RtcTokenBuilder, RtcRole } from 'agora-access-token';
 import { RtmTokenBuilder, ChatTokenBuilder } from 'agora-token';
+import { after } from 'next/server';
 
 function requireEnv(name: string): string {
     // Ortam degiskenlerinin sonunda gizli satir sonu kalabiliyor (Basic auth bozuluyordu).
@@ -85,16 +86,19 @@ export async function registerAgoraChatUser(userId: string): Promise<void> {
     }
 }
 
+/**
+ * Oda kanalina sunucu olayi (ROOM_CLOSED, KICKED, MIC_MUTED, SETTINGS_UPDATED) yayinlar.
+ * Eski adres (v1/apps/.../messages) 404 veriyordu; Signaling REST'e tasindi. Yanit gittikten sonra
+ * arka planda calisir, hata islemi bozmaz.
+ */
 export async function sendAdminSignalEvent(channelName: string, event: Record<string, unknown>): Promise<void> {
-    const credentials = Buffer.from(`${CUSTOMER_KEY()}:${CUSTOMER_SECRET()}`).toString('base64');
-    await fetch(`https://api.agora.io/v1/apps/${APP_ID()}/channels/${channelName}/messages`, {
-        method: 'POST',
-        headers: {
-            'Authorization': `Basic ${credentials}`,
-            'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ payload: JSON.stringify(event) }),
-    });
+    const run = async () => { await publishChannelMessage(channelName, event); };
+    try {
+        after(run);
+    } catch {
+        // Istek disi calisma (betik, test): bekleyerek calistir.
+        await run();
+    }
 }
 
 /**
