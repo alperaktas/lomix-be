@@ -90,8 +90,9 @@ export async function DELETE(request: Request) {
         const userId = await getCurrentUserId(request);
         if (!userId) return ApiResponseHelper.error("Yetkisiz erişim.", 401);
 
+        // Mobil istemcinin DELETE'i govde gondermedigi icin token sorgu parametresinden de okunur.
         const body = await request.json().catch(() => ({}));
-        const token = typeof body.token === 'string' ? body.token.trim() : '';
+        const token = (typeof body.token === 'string' ? body.token : new URL(request.url).searchParams.get('token') || '').trim();
         if (!token) return ApiResponseHelper.error("token zorunludur.", 400);
 
         // Yalniz kendi cihazini silebilir.

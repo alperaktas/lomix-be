@@ -1,18 +1,18 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { requireAdmin } from '@/lib/admin-auth';
-import { afterResponse } from '@/lib/user-notify';
+import { afterResponse, NOTIFY_EVENT_TYPES } from '@/lib/user-notify';
 import { deviceUserIdsForAudience, sendPushToUsers } from '@/lib/push';
 
 const forbidden = () => NextResponse.json({ error: 'Admin yetkisi gerekli.' }, { status: 403 });
 const AUDIENCES = ['all', 'broadcasters', 'agency', 'user'];
 
-/** Gönderim geçmişi. Seviye atlama gibi otomatik kullanıcı bildirimleri listeyi boğmasın diye hariç tutulur. */
+/** Gönderim geçmişi. Seviye atlama, takip, yorum gibi otomatik kullanıcı bildirimleri listeyi boğmasın diye hariç tutulur. */
 export async function GET(request: Request) {
     if (!(await requireAdmin(request))) return forbidden();
 
     const notifications = await prisma.notification.findMany({
-        where: { type: { not: 'level_up' } },
+        where: { type: { notIn: ['level_up', ...NOTIFY_EVENT_TYPES.filter(t => t !== 'system')] } },
         orderBy: { createdAt: 'desc' },
         take: 100,
         include: {
@@ -63,6 +63,8 @@ export async function POST(request: Request) {
                     senderId: '0',
                     senderName: 'Lomix',
                     eventType: 'system',
+                    title: base.title,
+                    body: base.body,
                     refs: '{}',
                 },
             }));

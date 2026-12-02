@@ -1,31 +1,32 @@
-import { createHmac, randomUUID } from 'crypto';
+import { randomUUID } from 'crypto';
 import { after } from 'next/server';
 import prisma from '@/lib/prisma';
 import { createNotification } from '@/lib/notifications';
-import { publishChannelMessage } from '@/lib/agora';
 import { sendPushToUsers } from '@/lib/push';
 
 /**
- * Kullanici bildirimlerinin tek giris noktasi. Tek cagri uc is yapar:
- *  1. Bildirim listesine kayit (notifications, audience=user)
- *  2. Kullanicinin ozel Agora RTM kanalina `user_notification` olayi (uygulama aciksa anlik)
- *  3. Telefon push'u (FCM; servis hesabi anahtari yoksa atlanir)
+ * Kullanici bildirimlerinin tek giris noktasi: bildirim listesine kayit (notifications, audience=user)
+ * ve telefon push'u (FCM; servis hesabi anahtari yoksa atlanir). FCM uygulama acikken de ulasir.
+ * Agora RTM bilerek kullanilmiyor: mobilde RTM istemcisi tek kopya, oda baglantisiyla cakisir.
  * Hicbir hata cagiran islemi bozmaz; islemler yanit gittikten sonra arka planda calisir.
  */
 
-export type NotifyEventType =
-    | 'message'
-    | 'follow'
-    | 'friend'
-    | 'followed_moment'
-    | 'followed_story'
-    | 'moment_comment'
-    | 'comment_reply'
-    | 'room_request'
-    | 'room_request_result'
-    | 'room_blocked'
-    | 'mic_muted'
-    | 'system';
+export const NOTIFY_EVENT_TYPES = [
+    'message',
+    'follow',
+    'friend',
+    'followed_moment',
+    'followed_story',
+    'moment_comment',
+    'comment_reply',
+    'room_request',
+    'room_request_result',
+    'room_blocked',
+    'mic_muted',
+    'system',
+] as const;
+
+export type NotifyEventType = (typeof NOTIFY_EVENT_TYPES)[number];
 
 export interface NotifyInput {
     eventType: NotifyEventType;
@@ -48,13 +49,6 @@ export interface NotifyInput {
     refs?: Record<string, string | number | null>;
     messagePreview?: string;
     action?: string;
-}
-
-/** Kullanicinin ozel bildirim kanali. Kanal adi tahmin edilemez olmali: onizleme metni burada dolasir. */
-export function userNotifyChannel(userId: number): string {
-    const secret = (process.env.NOTIFY_CHANNEL_SECRET || process.env.AGORA_APP_CERTIFICATE || '').trim();
-    if (!secret) throw new Error('Bildirim kanal gizli anahtari tanimli degil.');
-    return 'u_' + createHmac('sha256', secret).update(`notify:${userId}`).digest('hex').slice(0, 32);
 }
 
 function displayName(user: { username: string; nickname: string | null; fullName: string | null } | null): string {
@@ -86,8 +80,8 @@ export async function notifyUser(input: NotifyInput): Promise<void> {
         })
         : null;
     const senderName = displayName(sender);
-    const title = input.title.replace(/\{name\}/g, senderName);
-    const body = input.body.replace(/\{name\}/g, senderName);
+    const title = input.title.replace(/\{name\}/g, () => senderName);
+    const body = input.body.replace(/\{name\}/g, () => senderName);
 
     const list = input.list !== false;
     let eventId: string = randomUUID();
@@ -130,40 +124,24 @@ export async function notifyUser(input: NotifyInput): Promise<void> {
 
     const refs = input.refs ?? {};
 
-    // Anlik kanal (uygulama aciksa, mobil recipientId'yi kendi id'siyle karsilastirir) ve telefon push'u
-    // birlikte gider; mobil ayni eventId'yi iki kez gostermez.
-    await Promise.allSettled([
-        publishChannelMessage(userNotifyChannel(recipientId), {
+    if (input.push === false) return;
+    await sendPushToUsers([recipientId], {
+        title,
+        body,
+        data: {
             type: 'user_notification',
             eventId,
             recipientId: String(recipientId),
             senderId: String(senderId ?? 0),
             senderName,
             eventType: input.eventType,
-            action: input.action,
-            messagePreview: input.messagePreview,
             title,
             body,
-            refs,
-        }),
-        input.push === false
-            ? Promise.resolve()
-            : sendPushToUsers([recipientId], {
-                title,
-                body,
-                data: {
-                    type: 'user_notification',
-                    eventId,
-                    recipientId: String(recipientId),
-                    senderId: String(senderId ?? 0),
-                    senderName,
-                    eventType: input.eventType,
-                    action: input.action,
-                    messagePreview: input.messagePreview,
-                    refs: JSON.stringify(refs),
-                },
-            }),
-    ]);
+            action: input.action,
+            messagePreview: input.messagePreview,
+            refs: JSON.stringify(input.refs ?? {}),
+        },
+    });
 }
 
 /** Yanit gittikten sonra calistirir; hatalari yutar. Istek disinda (betik, test) hemen baslatir. */

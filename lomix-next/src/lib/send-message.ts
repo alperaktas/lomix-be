@@ -139,35 +139,33 @@ export async function sendDirectMessage(input: SendMessageInput): Promise<SendMe
         update: { isDeleted: false },
     });
 
-    // Bildirim: yalniz anlik kanal + telefon (listeye yazilmaz). Tum mesaj turleri (user, hi, auto)
+    // Bildirim: yalniz telefon push (listeye yazilmaz). Tum mesaj turleri (user, hi, auto)
     // bildirim uretir; alicinin sessize aldigi sohbet gitmez.
-    {
-        const muted = await prisma.conversation.findUnique({
-            where: { userId_otherUserId: { userId: toId, otherUserId: userId } },
-            select: { isMuted: true },
+    const muted = await prisma.conversation.findUnique({
+        where: { userId_otherUserId: { userId: toId, otherUserId: userId } },
+        select: { isMuted: true },
+    });
+    if (!muted?.isMuted) {
+        const text = input.text?.trim();
+        const preview = text
+            ? text.slice(0, 120)
+            : input.imageUrl
+                ? 'Fotoğraf gönderdi'
+                : input.fileType?.startsWith('audio')
+                    ? 'Sesli mesaj gönderdi'
+                    : input.fileUrl
+                        ? 'Dosya gönderdi'
+                        : '';
+        notifyUserAfter({
+            eventType: 'message',
+            recipientId: toId,
+            senderId: userId,
+            title: '{name}',
+            body: preview || 'Sana yeni bir mesaj gönderdi.',
+            messagePreview: preview,
+            list: false,
+            refs: { userId: String(userId) },
         });
-        if (!muted?.isMuted) {
-            const text = input.text?.trim();
-            const preview = text
-                ? text.slice(0, 120)
-                : input.imageUrl
-                    ? 'Fotoğraf gönderdi'
-                    : input.fileType?.startsWith('audio')
-                        ? 'Sesli mesaj gönderdi'
-                        : input.fileUrl
-                            ? 'Dosya gönderdi'
-                            : '';
-            notifyUserAfter({
-                eventType: 'message',
-                recipientId: toId,
-                senderId: userId,
-                title: '{name}',
-                body: preview || 'Sana yeni bir mesaj gönderdi.',
-                messagePreview: preview,
-                list: false,
-                refs: { userId: String(userId) },
-            });
-        }
     }
 
     return {

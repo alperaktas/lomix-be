@@ -2141,6 +2141,90 @@
         }
       }
     },
+    "/api/mobile/notifications/devices": {
+      "post": {
+        "summary": "Telefon bildirimi için cihaz kaydı (FCM token)",
+        "description": "Giriş yapıldığında ve FCM token'ı yenilendiğinde çağrılır. Aynı token başka bir kullanıcıya\nkayıtlıysa bu kullanıcıya taşınır. `device_id` verilirse aynı cihazın eski token'ları silinir.\n",
+        "tags": [
+          "Mobile Notifications"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "token"
+                ],
+                "properties": {
+                  "token": {
+                    "type": "string"
+                  },
+                  "platform": {
+                    "type": "string",
+                    "enum": [
+                      "android",
+                      "ios"
+                    ]
+                  },
+                  "device_id": {
+                    "type": "string"
+                  },
+                  "app_version": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Cihaz kaydedildi"
+          }
+        }
+      },
+      "delete": {
+        "summary": "Cihaz kaydını sil (çıkış yaparken)",
+        "tags": [
+          "Mobile Notifications"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "token"
+                ],
+                "properties": {
+                  "token": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Cihaz silindi"
+          }
+        }
+      }
+    },
     "/api/mobile/notifications/read": {
       "post": {
         "summary": "Bildirimi okundu işaretle",
