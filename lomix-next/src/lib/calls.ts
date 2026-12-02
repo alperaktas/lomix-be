@@ -368,7 +368,7 @@ export async function callPayload(call: CallRow, userId: number) {
     if (call.status === 'accepted' && call.answeredAt) {
         const paidUntil = Math.floor(call.answeredAt.getTime() / 1000) + call.chargedMinutes * 60;
         agora = {
-            app_id: (process.env.NEXT_PUBLIC_AGORA_APP_ID || process.env.AGORA_APP_ID || '').trim(),
+            app_id: (process.env.AGORA_APP_ID || process.env.NEXT_PUBLIC_AGORA_APP_ID || '').trim(),
             channel: call.channel,
             uid: userId,
             // Istemci token'i yalniz bu deger degisince yeniler.
