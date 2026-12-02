@@ -2,6 +2,7 @@ import { ApiResponseHelper } from '@/lib/api-response';
 import prisma from '@/lib/prisma';
 import { getCurrentUserId } from '@/lib/current-user';
 import { put } from '@vercel/blob';
+import { afterResponse, friendIdsOf, notifyMany } from '@/lib/user-notify';
 
 /**
  * @swagger
@@ -74,6 +75,18 @@ export async function POST(request: Request) {
                 topicId,
                 tags: { create: tagList.map(tag => ({ tag })) },
             },
+        });
+
+        afterResponse(async () => {
+            const friendIds = await friendIdsOf(userId);
+            await notifyMany(friendIds, (recipientId) => ({
+                eventType: 'followed_moment',
+                recipientId,
+                senderId: userId,
+                title: 'Yeni An',
+                body: '{name} yeni bir An paylaştı.',
+                refs: { anId: String(an.id) },
+            }));
         });
 
         return ApiResponseHelper.success({ id: String(an.id) }, "An eklendi.");

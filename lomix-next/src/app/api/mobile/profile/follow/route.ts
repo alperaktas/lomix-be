@@ -2,6 +2,7 @@ import { ApiResponseHelper } from '@/lib/api-response';
 import prisma from '@/lib/prisma';
 import { getCurrentUserId } from '@/lib/current-user';
 import { orderedFriendPair } from '@/lib/profile-lists';
+import { notifyUserAfter } from '@/lib/user-notify';
 
 /**
  * @swagger
@@ -127,6 +128,19 @@ export async function POST(request: Request) {
         const follow = existing ?? await prisma.userFollow.create({
             data: { followerId, followingId: targetId },
         });
+        if (!existing) {
+            // Takipten cikip tekrar takip etmek yeni bildirim uretmez (once).
+            notifyUserAfter({
+                eventType: 'follow',
+                recipientId: targetId,
+                senderId: followerId,
+                title: 'Yeni takipçi',
+                body: '{name} seni takip etmeye başladı.',
+                once: true,
+                action: 'follow',
+                refs: { userId: String(followerId) },
+            });
+        }
 
         // Karsilikli takip = arkadaslik. Mesajlasma ucreti arkadaslar arasinda kalkiyor.
         const reverse = await prisma.userFollow.findUnique({
@@ -135,12 +149,26 @@ export async function POST(request: Request) {
 
         let isFriend = false;
         if (reverse) {
+            const hadFriendship = await prisma.userFriend.findUnique({ where: { user1Id_user2Id: pair } });
             await prisma.userFriend.upsert({
                 where: { user1Id_user2Id: pair },
                 create: pair,
                 update: {},
             });
             isFriend = true;
+            if (!hadFriendship) {
+                for (const [recipientId, senderId] of [[targetId, followerId], [followerId, targetId]]) {
+                    notifyUserAfter({
+                        eventType: 'friend',
+                        recipientId,
+                        senderId,
+                        title: 'Yeni arkadaş',
+                        body: '{name} ile arkadaş oldunuz.',
+                        once: true,
+                        refs: { userId: String(senderId) },
+                    });
+                }
+            }
         }
 
         return ApiResponseHelper.success(

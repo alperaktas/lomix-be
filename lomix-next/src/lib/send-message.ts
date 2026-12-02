@@ -3,6 +3,7 @@ import { getSetting } from '@/lib/app-settings';
 import { decideBilling, refundExpiredEscrows, releaseEscrowsOnReply } from '@/lib/message-billing';
 import { spendOp, syncLevel, levelUpField } from '@/lib/level';
 import { isWalletBlocked, WALLET_BLOCK_MESSAGES } from '@/lib/wallet-guard';
+import { notifyUserAfter } from '@/lib/user-notify';
 
 export type SendMessageInput = {
     senderId: number;
@@ -137,6 +138,37 @@ export async function sendDirectMessage(input: SendMessageInput): Promise<SendMe
         create: { userId: toId, otherUserId: userId, isDeleted: false },
         update: { isDeleted: false },
     });
+
+    // Bildirim: yalniz anlik kanal + telefon (listeye yazilmaz). Hi/auto mesajlar bildirim uretmez,
+    // alicinin sessize aldigi sohbet de gitmez.
+    if (messageKind === 'user') {
+        const muted = await prisma.conversation.findUnique({
+            where: { userId_otherUserId: { userId: toId, otherUserId: userId } },
+            select: { isMuted: true },
+        });
+        if (!muted?.isMuted) {
+            const text = input.text?.trim();
+            const preview = text
+                ? text.slice(0, 120)
+                : input.imageUrl
+                    ? 'Fotoğraf gönderdi'
+                    : input.fileType?.startsWith('audio')
+                        ? 'Sesli mesaj gönderdi'
+                        : input.fileUrl
+                            ? 'Dosya gönderdi'
+                            : '';
+            notifyUserAfter({
+                eventType: 'message',
+                recipientId: toId,
+                senderId: userId,
+                title: '{name}',
+                body: preview || 'Sana yeni bir mesaj gönderdi.',
+                messagePreview: preview,
+                list: false,
+                refs: { userId: String(userId) },
+            });
+        }
+    }
 
     return {
         ok: true,

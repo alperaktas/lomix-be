@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { requestRoomMembership } from '@/lib/room-membership';
 import { getCurrentUserId } from '@/lib/current-user';
+import { notifyUserAfter } from '@/lib/user-notify';
 
 /**
  * @swagger
@@ -83,7 +84,7 @@ export async function PUT(request: Request) {
 
         const joinRequest = await prisma.roomMemberRequest.findUnique({
             where: { id: Number(requestId) },
-            include: { room: { select: { id: true, ownerId: true } } },
+            include: { room: { select: { id: true, roomId: true, name: true, ownerId: true } } },
         });
         if (!joinRequest) return NextResponse.json({ status: false, message: 'İstek bulunamadı.' }, { status: 404 });
 
@@ -108,7 +109,21 @@ export async function PUT(request: Request) {
             });
         }
 
-        return NextResponse.json({ status: true, message: action === 'accept' ? 'İstek kabul edildi.' : 'İstek reddedildi.' });
+        const accepted = action === 'accept';
+        notifyUserAfter({
+            eventType: 'room_request_result',
+            recipientId: joinRequest.userId,
+            senderId: adminId,
+            title: accepted ? 'Üyelik isteğin kabul edildi' : 'Üyelik isteğin reddedildi',
+            body: accepted
+                ? `"${joinRequest.room.name}" odasına üye oldun.`
+                : `"${joinRequest.room.name}" odasına üyelik isteğin reddedildi.`,
+            action: accepted ? 'accept' : 'reject',
+            dedupeRef: joinRequest.room.id,
+            refs: { roomId: joinRequest.room.roomId, roomName: joinRequest.room.name },
+        });
+
+        return NextResponse.json({ status: true, message: accepted ? 'İstek kabul edildi.' : 'İstek reddedildi.' });
     } catch (error: any) {
         return NextResponse.json({ status: false, message: error.message }, { status: 500 });
     }

@@ -2,7 +2,8 @@ import { RtcTokenBuilder, RtcRole } from 'agora-access-token';
 import { RtmTokenBuilder, ChatTokenBuilder } from 'agora-token';
 
 function requireEnv(name: string): string {
-    const val = process.env[name];
+    // Ortam degiskenlerinin sonunda gizli satir sonu kalabiliyor (Basic auth bozuluyordu).
+    const val = process.env[name]?.trim();
     if (!val) {
         throw new Error(`Agora: ${name} ortam değişkeni tanımlanmamış. Lütfen .env dosyasına ekleyin.`);
     }
@@ -94,4 +95,35 @@ export async function sendAdminSignalEvent(channelName: string, event: Record<st
         },
         body: JSON.stringify({ payload: JSON.stringify(event) }),
     });
+}
+
+/**
+ * Signaling (RTM) kanalina sunucudan mesaj yayinlar (Agora Signaling REST: channel_messages).
+ * Basic auth ile herhangi bir gonderici kimligi kullanilabilir; kanala abone olmak gerekmez.
+ * Basari true, her turlu hata false doner; cagiran islemi asla bozmaz.
+ */
+export async function publishChannelMessage(channelName: string, payload: unknown): Promise<boolean> {
+    try {
+        const credentials = Buffer.from(`${CUSTOMER_KEY()}:${CUSTOMER_SECRET()}`).toString('base64');
+        const res = await fetch(
+            `https://api.agora.io/dev/v2/project/${APP_ID()}/rtm/users/lomix_server/channel_messages`,
+            {
+                method: 'POST',
+                headers: {
+                    'Authorization': `Basic ${credentials}`,
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({ channel_name: channelName, payload: JSON.stringify(payload) }),
+                signal: AbortSignal.timeout(5000),
+            }
+        );
+        if (!res.ok) {
+            console.warn(`[agora] kanal mesaji yayinlanamadi: HTTP ${res.status}`);
+            return false;
+        }
+        return true;
+    } catch (error: any) {
+        console.warn('[agora] kanal mesaji yayinlanamadi:', error?.name || 'hata');
+        return false;
+    }
 }

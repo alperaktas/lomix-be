@@ -5,6 +5,7 @@ import { put } from '@vercel/blob';
 import { storyThumbnail } from '@/lib/story-media';
 import { spendOp, syncLevel, levelUpField } from '@/lib/level';
 import { isWalletBlocked, WALLET_BLOCK_MESSAGES } from '@/lib/wallet-guard';
+import { afterResponse, friendIdsOf, notifyMany } from '@/lib/user-notify';
 
 /**
  * @swagger
@@ -157,6 +158,18 @@ export async function POST(request: Request) {
         ]);
 
         const levelResult = await syncLevel(userId);
+
+        afterResponse(async () => {
+            const friendIds = await friendIdsOf(userId);
+            await notifyMany(friendIds, (recipientId) => ({
+                eventType: 'followed_story',
+                recipientId,
+                senderId: userId,
+                title: 'Yeni hikaye',
+                body: '{name} yeni bir hikaye paylaştı.',
+                refs: { storyId: String(newStory.id), userId: String(userId) },
+            }));
+        });
 
         return ApiResponseHelper.success({
             story_id: newStory.id,

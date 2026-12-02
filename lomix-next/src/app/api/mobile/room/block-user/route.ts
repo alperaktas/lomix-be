@@ -4,6 +4,7 @@ import prisma from '@/lib/prisma';
 import { getCurrentUserId } from '@/lib/current-user';
 import { getRoomRole, canKick } from '@/lib/room-permissions';
 import { logRoomEvent } from '@/lib/room-log';
+import { notifyUserAfter } from '@/lib/user-notify';
 
 /**
  * @swagger
@@ -86,6 +87,15 @@ export async function POST(request: Request) {
             await syncViewerCount(room.id);
 
             logRoomEvent(room.id, actorId, 'USER_BLOCKED', targetId);
+            notifyUserAfter({
+                eventType: 'room_blocked',
+                recipientId: targetId,
+                senderId: actorId,
+                title: 'Odadan engellendin',
+                body: `"${room.name}" odasından engellendin.`,
+                dedupeRef: room.id,
+                refs: { roomId: room.roomId, roomName: room.name },
+            });
 
             return ApiResponseHelper.success({
                 userId: String(targetId),

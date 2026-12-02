@@ -2,6 +2,7 @@ import { ApiResponseHelper } from '@/lib/api-response';
 import prisma from '@/lib/prisma';
 import { getCurrentUserId } from '@/lib/current-user';
 import { getAnTime } from '@/lib/an-time';
+import { afterResponse, notifyUser } from '@/lib/user-notify';
 
 /**
  * @swagger
@@ -50,6 +51,39 @@ export async function POST(request: Request) {
                 text: text.trim(),
                 parentId: parent_comment_id ? Number(parent_comment_id) : null,
             },
+        });
+
+        afterResponse(async () => {
+            const an = await prisma.an.findUnique({ where: { id: comment.anId }, select: { userId: true } });
+            if (!an) return;
+            const parent = comment.parentId
+                ? await prisma.anComment.findUnique({ where: { id: comment.parentId }, select: { userId: true } })
+                : null;
+            const base = {
+                senderId: userId,
+                messagePreview: comment.text.slice(0, 120),
+                dedupeRef: comment.anId,
+                refs: { anId: String(comment.anId), commentId: String(comment.id) },
+            };
+            if (parent) {
+                await notifyUser({
+                    ...base,
+                    eventType: 'comment_reply',
+                    recipientId: parent.userId,
+                    title: 'Yoruma yanıt',
+                    body: '{name} yorumuna yanıt verdi.',
+                });
+            }
+            // An sahibi, yanit zaten kendi yorumuna gelmediyse yorumdan haberdar edilir.
+            if (!parent || parent.userId !== an.userId) {
+                await notifyUser({
+                    ...base,
+                    eventType: 'moment_comment',
+                    recipientId: an.userId,
+                    title: 'Yeni yorum',
+                    body: '{name} anına yorum yaptı.',
+                });
+            }
         });
 
         return ApiResponseHelper.success({

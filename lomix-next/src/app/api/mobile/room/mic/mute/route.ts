@@ -3,6 +3,7 @@ import prisma from '@/lib/prisma';
 import { getCurrentUserId } from '@/lib/current-user';
 import { getRoomRole, canManageMic } from '@/lib/room-permissions';
 import { logRoomEvent } from '@/lib/room-log';
+import { notifyUserAfter } from '@/lib/user-notify';
 
 /**
  * @swagger
@@ -70,6 +71,17 @@ export async function POST(request: Request) {
 
         const isMuted = action === 'mute';
         logRoomEvent(room.id, actorId, 'MIC_MUTED', null, `slot:${slotIndex} action:${action}`);
+        if (isMuted && slot.userId) {
+            notifyUserAfter({
+                eventType: 'mic_muted',
+                recipientId: slot.userId,
+                senderId: actorId,
+                title: 'Mikrofonun kapatıldı',
+                body: `"${room.name}" odasında mikrofonun sessize alındı.`,
+                dedupeRef: room.id,
+                refs: { roomId: room.roomId, roomName: room.name },
+            });
+        }
         const message = isMuted ? "Mikrofon sessize alındı." : "Mikrofon açıldı.";
         return ApiResponseHelper.success({
             slotIndex: Number(slotIndex),
