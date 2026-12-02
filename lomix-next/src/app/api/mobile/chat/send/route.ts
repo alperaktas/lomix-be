@@ -2,6 +2,7 @@ import { ApiResponseHelper } from '@/lib/api-response';
 import { getCurrentUserId } from '@/lib/current-user';
 import { uploadChatMedia } from '@/lib/chat-media';
 import { sendDirectMessage } from '@/lib/send-message';
+import prisma from '@/lib/prisma';
 
 /**
  * @swagger
@@ -136,6 +137,32 @@ export async function POST(request: Request) {
         const toId = Number(user_id);
         if (isNaN(toId)) return ApiResponseHelper.error("Geçersiz user_id.", 400);
         if (toId === userId) return ApiResponseHelper.error("Kendinize mesaj gönderemezsiniz.", 400);
+
+        // Mobil eski surumler hediyeyi once gift/send-user ile (DM gecmisine zaten yazilir) sonra bir de
+        // kind=gift mesaji olarak gonderiyor. Ayni alici icin son saniyelerde gercek hediye kaydi varsa
+        // ikinci mesaj olusturulmaz: cevapsiz mesaj limitine girmez, ucret kesilmez, gecmis ikilenmez.
+        if (String(kind) === 'gift') {
+            const recentGift = await prisma.directMessage.findFirst({
+                where: {
+                    fromId: userId,
+                    toId,
+                    giftId: { not: null },
+                    createdAt: { gte: new Date(Date.now() - 60_000) },
+                },
+                orderBy: { createdAt: 'desc' },
+                select: { id: true },
+            });
+            if (recentGift) {
+                return ApiResponseHelper.success({
+                    id: String(recentGift.id),
+                    kind: 'gift',
+                    billing: 'free',
+                    coin_spent: 0,
+                    escrow_held: false,
+                    duplicate: true,
+                }, "Hediye mesajı zaten kayıtlı.");
+            }
+        }
 
         const messageKind = ['hi', 'auto'].includes(String(kind)) ? String(kind) : 'user';
 

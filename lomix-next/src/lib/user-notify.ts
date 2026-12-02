@@ -3,12 +3,13 @@ import { after } from 'next/server';
 import prisma from '@/lib/prisma';
 import { createNotification } from '@/lib/notifications';
 import { publishChannelMessage } from '@/lib/agora';
+import { sendPushToUsers } from '@/lib/push';
 
 /**
  * Kullanici bildirimlerinin tek giris noktasi. Tek cagri uc is yapar:
  *  1. Bildirim listesine kayit (notifications, audience=user)
  *  2. Kullanicinin ozel Agora RTM kanalina `user_notification` olayi (uygulama aciksa anlik)
- *  3. Telefon push'u (FCM, asama 2'de baglanir)
+ *  3. Telefon push'u (FCM; servis hesabi anahtari yoksa atlanir)
  * Hicbir hata cagiran islemi bozmaz; islemler yanit gittikten sonra arka planda calisir.
  */
 
@@ -127,22 +128,42 @@ export async function notifyUser(input: NotifyInput): Promise<void> {
         eventId = `n${row.id}`;
     }
 
-    // Anlik kanal (uygulama aciksa). Mobil recipientId'yi kendi id'siyle karsilastirir.
-    await publishChannelMessage(userNotifyChannel(recipientId), {
-        type: 'user_notification',
-        eventId,
-        recipientId: String(recipientId),
-        senderId: String(senderId ?? 0),
-        senderName,
-        eventType: input.eventType,
-        action: input.action,
-        messagePreview: input.messagePreview,
-        title,
-        body,
-        refs: input.refs ?? {},
-    });
+    const refs = input.refs ?? {};
 
-    // Telefon push'u (FCM) asama 2'de burada baglanacak.
+    // Anlik kanal (uygulama aciksa, mobil recipientId'yi kendi id'siyle karsilastirir) ve telefon push'u
+    // birlikte gider; mobil ayni eventId'yi iki kez gostermez.
+    await Promise.allSettled([
+        publishChannelMessage(userNotifyChannel(recipientId), {
+            type: 'user_notification',
+            eventId,
+            recipientId: String(recipientId),
+            senderId: String(senderId ?? 0),
+            senderName,
+            eventType: input.eventType,
+            action: input.action,
+            messagePreview: input.messagePreview,
+            title,
+            body,
+            refs,
+        }),
+        input.push === false
+            ? Promise.resolve()
+            : sendPushToUsers([recipientId], {
+                title,
+                body,
+                data: {
+                    type: 'user_notification',
+                    eventId,
+                    recipientId: String(recipientId),
+                    senderId: String(senderId ?? 0),
+                    senderName,
+                    eventType: input.eventType,
+                    action: input.action,
+                    messagePreview: input.messagePreview,
+                    refs: JSON.stringify(refs),
+                },
+            }),
+    ]);
 }
 
 /** Yanit gittikten sonra calistirir; hatalari yutar. Istek disinda (betik, test) hemen baslatir. */

@@ -102,6 +102,7 @@ model User {
   diamondWithdrawals    DiamondWithdrawal[]
   coinPurchases         CoinPurchase[]
   notificationReads     NotificationRead[]
+  deviceTokens          DeviceToken[]
   agencyApplications    AgencyApplication[]
   complaints            Complaint[]
   agencyMemberships     AgencyMembership[]
@@ -1034,6 +1035,21 @@ model NotificationRead {
 
   @@unique([notificationId, userId])
   @@map("notification_reads")
+}
+
+model DeviceToken {
+  id         Int      @id @default(autoincrement())
+  userId     Int      @map("user_id")
+  token      String   @unique
+  platform   String   @default("android")
+  deviceId   String?  @map("device_id")
+  appVersion String?  @map("app_version")
+  createdAt  DateTime @default(now()) @map("created_at")
+  lastSeenAt DateTime @default(now()) @map("last_seen_at")
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("device_tokens")
 }
 
 model AgencyApplication {

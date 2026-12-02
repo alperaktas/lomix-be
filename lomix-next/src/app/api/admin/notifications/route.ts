@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { requireAdmin } from '@/lib/admin-auth';
+import { afterResponse } from '@/lib/user-notify';
+import { deviceUserIdsForAudience, sendPushToUsers } from '@/lib/push';
 
 const forbidden = () => NextResponse.json({ error: 'Admin yetkisi gerekli.' }, { status: 403 });
 const AUDIENCES = ['all', 'broadcasters', 'agency', 'user'];
@@ -49,8 +51,26 @@ export async function POST(request: Request) {
 
         const base = { title: title.trim(), body: body.trim(), type: 'system', createdBy: admin.adminId };
 
+        // Panel bildirimleri telefona da push olarak gider (kayitli cihazi olanlara).
+        const pushTo = (notificationId: number, userIds: number[]) => afterResponse(async () => {
+            await sendPushToUsers(userIds, (userId) => ({
+                title: base.title,
+                body: base.body,
+                data: {
+                    type: 'user_notification',
+                    eventId: `n${notificationId}`,
+                    recipientId: String(userId),
+                    senderId: '0',
+                    senderName: 'Lomix',
+                    eventType: 'system',
+                    refs: '{}',
+                },
+            }));
+        });
+
         if (audience === 'all' || audience === 'broadcasters') {
             const n = await prisma.notification.create({ data: { ...base, audience } });
+            pushTo(n.id, await deviceUserIdsForAudience(audience));
             return NextResponse.json({ success: true, created: 1, id: n.id });
         }
 
@@ -61,6 +81,7 @@ export async function POST(request: Request) {
                 return NextResponse.json({ error: 'Ajans bulunamadı.' }, { status: 404 });
             }
             const n = await prisma.notification.create({ data: { ...base, audience, agencyId: id } });
+            pushTo(n.id, await deviceUserIdsForAudience('agency', id));
             return NextResponse.json({ success: true, created: 1, id: n.id });
         }
 
@@ -72,9 +93,14 @@ export async function POST(request: Request) {
         const existing = await prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true } });
         if (existing.length === 0) return NextResponse.json({ error: 'Seçilen kullanıcılar bulunamadı.' }, { status: 404 });
 
-        await prisma.notification.createMany({
-            data: existing.map(u => ({ ...base, audience: 'user', targetUserId: u.id })),
-        });
+        // En fazla 200 alici; push icin kayit id'leri gerekiyor, bu yuzden tek tek olusturulur.
+        const created = await Promise.all(existing.map(u => prisma.notification.create({
+            data: { ...base, audience: 'user', targetUserId: u.id },
+            select: { id: true, targetUserId: true },
+        })));
+        for (const row of created) {
+            if (row.targetUserId) pushTo(row.id, [row.targetUserId]);
+        }
         return NextResponse.json({ success: true, created: existing.length });
     } catch (error: any) {
         return NextResponse.json({ error: error.message }, { status: 500 });

@@ -23,10 +23,18 @@ export async function GET(request: Request) {
         const where = await visibleNotificationsWhere(userId);
         if (!where) return ApiResponseHelper.error("Kullanıcı bulunamadı.", 404);
 
-        const count = await prisma.notification.count({
-            where: { AND: [where, { reads: { none: { userId } } }] },
-        });
-        return ApiResponseHelper.success({ unread_count: count }, "Okunmamış bildirim sayısı getirildi.");
+        const [count, unreadMessages] = await Promise.all([
+            prisma.notification.count({
+                where: { AND: [where, { reads: { none: { userId } } }] },
+            }),
+            prisma.directMessage.count({ where: { toId: userId, isRead: false } }),
+        ]);
+        // unread_count geriye uyumlu kalir (yalniz bildirimler); rozet icin total kullanilir.
+        return ApiResponseHelper.success({
+            unread_count: count,
+            unread_messages: unreadMessages,
+            total: count + unreadMessages,
+        }, "Okunmamış bildirim sayısı getirildi.");
     } catch (error: any) {
         return ApiResponseHelper.error(error.message, 500);
     }
