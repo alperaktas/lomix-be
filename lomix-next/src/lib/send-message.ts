@@ -139,9 +139,9 @@ export async function sendDirectMessage(input: SendMessageInput): Promise<SendMe
         update: { isDeleted: false },
     });
 
-    // Bildirim: yalniz anlik kanal + telefon (listeye yazilmaz). Hi/auto mesajlar bildirim uretmez,
-    // alicinin sessize aldigi sohbet de gitmez.
-    if (messageKind === 'user') {
+    // Bildirim: yalniz anlik kanal + telefon (listeye yazilmaz). Tum mesaj turleri (user, hi, auto)
+    // bildirim uretir; alicinin sessize aldigi sohbet gitmez.
+    {
         const muted = await prisma.conversation.findUnique({
             where: { userId_otherUserId: { userId: toId, otherUserId: userId } },
             select: { isMuted: true },
