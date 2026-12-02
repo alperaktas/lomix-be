@@ -5,6 +5,7 @@ import { getCurrentUserId } from '@/lib/current-user';
 import { getRoomRole, canKick } from '@/lib/room-permissions';
 import { logRoomEvent } from '@/lib/room-log';
 import { notifyUserAfter } from '@/lib/user-notify';
+import { sendAdminSignalEvent } from '@/lib/agora';
 
 /**
  * @swagger
@@ -87,6 +88,13 @@ export async function POST(request: Request) {
             await syncViewerCount(room.id);
 
             logRoomEvent(room.id, actorId, 'USER_BLOCKED', targetId);
+            // Banlanan kullanicinin telefonu odadan cikabilsin diye oda kanalina yayinla.
+            await sendAdminSignalEvent(room.roomId, {
+                type: 'KICKED',
+                roomId: room.roomId,
+                targetUserId: String(targetId),
+                reason: 'blocked',
+            });
             notifyUserAfter({
                 eventType: 'room_blocked',
                 recipientId: targetId,

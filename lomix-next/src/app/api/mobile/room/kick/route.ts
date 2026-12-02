@@ -4,6 +4,7 @@ import prisma from '@/lib/prisma';
 import { getCurrentUserId } from '@/lib/current-user';
 import { getRoomRole, canKick } from '@/lib/room-permissions';
 import { logRoomEvent } from '@/lib/room-log';
+import { sendAdminSignalEvent } from '@/lib/agora';
 
 /**
  * @swagger
@@ -83,6 +84,8 @@ export async function POST(request: Request) {
         }
 
         logRoomEvent(room.id, actorId, 'KICKED', targetId);
+        // Atilan kullanicinin telefonu odadan cikabilsin diye oda kanalina da yayinla.
+        await sendAdminSignalEvent(room.roomId, { type: 'KICKED', roomId: room.roomId, targetUserId: String(targetId) });
 
         return ApiResponseHelper.success({
             userId: String(targetId),
