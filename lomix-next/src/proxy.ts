@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { jwtVerify } from 'jose';
 import { checkUserBanStatus } from '@/lib/ban-check';
+import prisma from '@/lib/prisma';
 
 const SECRET_KEY = new TextEncoder().encode(
     process.env.JWT_SECRET || 'gizli_anahtar_degistirilmeli'
@@ -9,6 +10,19 @@ const SECRET_KEY = new TextEncoder().encode(
 
 /** Loglanacak en büyük istek gövdesi. */
 const MAX_LOGGED_BODY_BYTES = 64 * 1024;
+
+/** Adı bu kalıba uyan alanlar (iç içe olanlar dahil) loga hiç yazılmaz; kısmi maskeleme de yapılmaz. */
+const SENSITIVE_KEY = /pass|token|secret|iban|bank|holder|phone|code|otp/i;
+
+/** Panel API'leri yalnız admin içindir. Rol, token'dan değil veritabanından okunur; okunamazsa erişim verilmez. */
+async function isAdmin(userId: number) {
+    try {
+        const user = await prisma.user.findUnique({ where: { id: userId }, select: { role: true } });
+        return user?.role === 'admin';
+    } catch {
+        return false;
+    }
+}
 
 /**
  * Yasaklı mı kontrolü her kimlikli API isteğinde yapılır. Eskiden bunun için proxy kendi sunucusuna bir HTTP isteği
@@ -41,11 +55,10 @@ export async function proxy(request: NextRequest) {
     request.nextUrl.pathname = normalizedPathname;
     const { pathname } = request.nextUrl;
 
-    // Eğer pathname değiştiyse (çift slash varsa), rewrite ile düzelt
-    if (originalPathname !== normalizedPathname) {
-        console.log(`[MIDDLEWARE] Normalize: ${originalPathname} -> ${normalizedPathname}`);
-        return NextResponse.rewrite(request.nextUrl);
-    }
+    // Çift slash varsa düzeltilmiş yola rewrite edilir; rewrite proxy'yi yeniden çalıştırmadığı için
+    // yetki kontrolleri yine burada, düzeltilmiş yol üzerinden yapılır.
+    const rewritten = originalPathname !== normalizedPathname;
+    if (rewritten) console.log(`[MIDDLEWARE] Normalize: ${originalPathname} -> ${normalizedPathname}`);
 
     // Debug: gelen tüm istekleri logla
     console.log(`[${request.method}] ${pathname}`);
@@ -66,32 +79,10 @@ export async function proxy(request: NextRequest) {
                 if (text) {
                     try {
                         const json = JSON.parse(text);
-                        const redactKeys = new Set([
-                            'token',
-                            'idToken',
-                            'accessToken',
-                            'refreshToken',
-                            'password',
-                            'newPassword',
-                            'oldPassword',
-                            'phone_number'
-                        ]);
-                        const redacted = Object.fromEntries(
-                            Object.entries(json).map(([key, value]) => {
-                                if (redactKeys.has(key)) {
-                                    const textValue = typeof value === 'string' ? value : String(value);
-                                    const masked = textValue.length > 12
-                                        ? `${textValue.slice(0, 6)}...${textValue.slice(-4)}`
-                                        : '***';
-                                    return [key, `[REDACTED:${masked}]`];
-                                }
-                                return [key, value];
-                            })
-                        );
-                        console.log(`  Body: ${JSON.stringify(redacted, null, 2)}`);
+                        console.log(`  Body: ${JSON.stringify(json, (key, value) => (SENSITIVE_KEY.test(key) ? '[REDACTED]' : value), 2)}`);
                     } catch {
-                        // URL-encoded veya düz metin
-                        console.log(`  Body: ${text.length > 500 ? text.substring(0, 500) + '...' : text}`);
+                        // JSON olmayan gövdede alanlar ayıklanamaz, içeriği yazılmaz
+                        console.log(`  Body: (JSON değil, ${text.length} karakter, yazılmadı)`);
                     }
                 }
             } catch (e: any) {
@@ -119,6 +110,7 @@ export async function proxy(request: NextRequest) {
         res.headers.set('Access-Control-Allow-Headers', '*');
         return res;
     };
+    const pass = () => addCors(rewritten ? NextResponse.rewrite(request.nextUrl) : NextResponse.next());
 
     // 2. Public yollar
     const publicPaths = [
@@ -136,7 +128,7 @@ export async function proxy(request: NextRequest) {
     ];
 
     if (pathname === '/' || publicPaths.some(p => pathname.startsWith(p))) {
-        return addCors(NextResponse.next());
+        return pass();
     }
 
     // 3. API kontrolü
@@ -154,7 +146,7 @@ export async function proxy(request: NextRequest) {
         ];
 
         if (publicMobilePaths.some(p => pathname.startsWith(p))) {
-            return addCors(NextResponse.next());
+            return pass();
         }
 
         const authHeader = request.headers.get('authorization');
@@ -180,21 +172,22 @@ export async function proxy(request: NextRequest) {
                 // Sessiz hata: fail-open
             }
 
-            const adminOnlyPaths = ['/api/users', '/api/groups', '/api/roles', '/api/system', '/api/logs'];
-            if (adminOnlyPaths.some(p => pathname.startsWith(p))) {
-                if (payload.role !== 'admin') {
-                    return addCors(NextResponse.json({ message: 'Yetkisiz erişim: Admin yetkisi gerekli' }, { status: 403 }));
-                }
+            // Mobil ve oturum uçları dışındaki her API paneldir ve admin ister (yeni route unutulsa da kapalı kalır).
+            const isPanelApi = !pathname.startsWith('/api/mobile/') && !pathname.startsWith('/api/auth/');
+            if (isPanelApi && !(await isAdmin(Number(payload.id)))) {
+                console.warn(`[AUTH 403] ${request.method} ${pathname} - Admin degil`);
+                const message = 'Yetkisiz erişim: Admin yetkisi gerekli';
+                return addCors(NextResponse.json({ status: false, success: false, message, error: message, error_code: 'FORBIDDEN', data: null }, { status: 403 }));
             }
 
-            return addCors(NextResponse.next());
+            return pass();
         } catch {
             console.warn(`[AUTH 401] ${request.method} ${pathname} - Gecersiz veya suresi dolmus token`);
             return addCors(NextResponse.json({ status: false, success: false, message: 'Geçersiz veya süresi dolmuş token', error_code: 'UNAUTHENTICATED', data: null }, { status: 401 }));
         }
     }
 
-    return addCors(NextResponse.next());
+    return pass();
 }
 
 export const config = {

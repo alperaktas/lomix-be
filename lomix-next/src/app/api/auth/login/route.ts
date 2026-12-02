@@ -6,7 +6,6 @@ import jwt from 'jsonwebtoken';
 export async function POST(req: Request) {
     try {
         const body = await req.json();
-        console.log("Login İsteği Body (Prisma):", body);
 
         const { email, username, password } = body;
         const identifier = email || username;
