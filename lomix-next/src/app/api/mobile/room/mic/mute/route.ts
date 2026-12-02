@@ -79,7 +79,7 @@ export async function POST(request: Request) {
                 title: 'Mikrofonun kapatıldı',
                 body: `"${room.name}" odasında mikrofonun sessize alındı.`,
                 dedupeRef: room.id,
-                refs: { roomId: room.roomId, roomName: room.name },
+                refs: { roomId: room.roomId, roomName: room.name, ownerId: String(room.ownerId) },
             });
         }
         const message = isMuted ? "Mikrofon sessize alındı." : "Mikrofon açıldı.";

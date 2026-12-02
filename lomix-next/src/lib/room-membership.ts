@@ -15,7 +15,7 @@ function notifyRoomRequest(room: { id: number; roomId: string; name: string; own
             title: 'Üyelik isteği',
             body: `{name}, "${room.name}" odasına üyelik isteği gönderdi.`,
             dedupeRef: room.id,
-            refs: { roomId: room.roomId, roomName: room.name },
+            refs: { roomId: room.roomId, roomName: room.name, ownerId: String(room.ownerId) },
         }));
     });
 }

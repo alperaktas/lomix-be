@@ -419,6 +419,10 @@
                   "topic_id": {
                     "type": "string",
                     "description": "Hot topic ID - kategori ile OR olarak birleştirilir"
+                  },
+                  "an_id": {
+                    "type": "string",
+                    "description": "Verilirse yalnız bu an döner, diğer süzgeçler uygulanmaz (bildirimden açılış)"
                   }
                 }
               }

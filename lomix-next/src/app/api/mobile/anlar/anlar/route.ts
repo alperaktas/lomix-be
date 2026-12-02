@@ -31,6 +31,9 @@ const VALID_CATEGORIES = ['Takip Edilen', 'Keşfet', 'Benim'] as const;
  *               topic_id:
  *                 type: string
  *                 description: Hot topic ID - kategori ile OR olarak birleştirilir
+ *               an_id:
+ *                 type: string
+ *                 description: Verilirse yalnız bu an döner, diğer süzgeçler uygulanmaz (bildirimden açılış)
  *     responses:
  *       200:
  *         description: Anlar getirildi
@@ -42,7 +45,7 @@ export async function POST(request: Request) {
         const userId = await getCurrentUserId(request);
         if (!userId) return ApiResponseHelper.error("Yetkisiz erişim.", 401);
 
-        const { category, topic_id } = await request.json();
+        const { category, topic_id, an_id } = await request.json();
 
         if (category && !VALID_CATEGORIES.includes(category)) {
             return ApiResponseHelper.error(
@@ -76,6 +79,13 @@ export async function POST(request: Request) {
             where = categoryWhere;
         } else if (topicWhere) {
             where = topicWhere;
+        }
+
+        // Bildirimden acilis: yalniz tek an istenir, diger suzgecler uygulanmaz.
+        if (an_id !== undefined && an_id !== null && String(an_id).trim() !== '') {
+            const id = Number(an_id);
+            if (!Number.isInteger(id)) return ApiResponseHelper.error("Geçersiz an_id.", 400);
+            where = { id };
         }
 
         const anlar = await prisma.an.findMany({

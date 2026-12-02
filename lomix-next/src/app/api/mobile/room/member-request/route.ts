@@ -120,7 +120,7 @@ export async function PUT(request: Request) {
                 : `"${joinRequest.room.name}" odasına üyelik isteğin reddedildi.`,
             action: accepted ? 'accept' : 'reject',
             dedupeRef: joinRequest.room.id,
-            refs: { roomId: joinRequest.room.roomId, roomName: joinRequest.room.name },
+            refs: { roomId: joinRequest.room.roomId, roomName: joinRequest.room.name, ownerId: String(joinRequest.room.ownerId) },
         });
 
         return NextResponse.json({ status: true, message: accepted ? 'İstek kabul edildi.' : 'İstek reddedildi.' });
