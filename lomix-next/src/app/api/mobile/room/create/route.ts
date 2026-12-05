@@ -95,7 +95,8 @@ export async function POST(request: Request) {
                 },
                 micSlots: {
                     create: Array.from({ length: DEFAULT_MIC_COUNT }, (_, i) => ({
-                        slotIndex: i,
+                        // Uygulama yuvalari 1den numaralar (Mic 1..N); 0dan baslarsa son mikrofon "bulunamadi" donuyordu.
+                        slotIndex: i + 1,
                         label: `Mikrofon ${i + 1}`,
                     })),
                 },

@@ -11,6 +11,7 @@ export const SETTING_DEFAULTS: Record<string, { label: string; group: string; va
     message_escrow_timeout_hours: { label: 'Mesaj Coin İade Süresi (saat)',  group: 'pricing',     value: '24' },
     max_unanswered_messages:    { label: 'Ardışık Cevapsız Mesaj Limiti',    group: 'pricing',     value: '3'  },
     broadcaster_free_daily_messages: { label: 'Yayıncı Günlük Ücretsiz Mesaj Hakkı', group: 'pricing', value: '10' },
+    diamonds_per_usd:           { label: 'Kaç Elmas = 1 USD (çekim ekranında gösterilir, 0 gizler)', group: 'pricing', value: '0' },
     friend_message_free:        { label: 'Arkadaşlar Arası Mesaj Ücretsiz (1 açık, 0 kapalı)', group: 'pricing', value: '1' },
 };
 

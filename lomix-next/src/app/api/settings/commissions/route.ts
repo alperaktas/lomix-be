@@ -30,6 +30,9 @@ export async function PUT(req: Request) {
             if (isNaN(num) || num < 0) {
                 return ApiResponseHelper.error(`${key} için geçersiz değer.`, 400);
             }
+            if (key === 'diamonds_per_usd' && !Number.isInteger(num)) {
+                return ApiResponseHelper.error('Elmas/USD oranı tam sayı olmalıdır.', 400);
+            }
             if (key.endsWith('_commission_rate') && num > 100) {
                 return ApiResponseHelper.error('Komisyon oranı 100\'den fazla olamaz.', 400);
             }

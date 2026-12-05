@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
-import { Loader2, Save, Percent, Phone, Video, MessageCircle, Gift, Info } from "lucide-react";
+import { Loader2, Save, Percent, Phone, Video, MessageCircle, Gift, Info, Gem } from "lucide-react";
 
 type Setting = { key: string; label: string; group: string; value: string };
 
@@ -37,6 +37,7 @@ const KEY_META: Record<string, { icon: React.ElementType; unit: string; min: num
     max_unanswered_messages:  { icon: MessageCircle, unit: "mesaj",   min: 0,  max: 100,  description: "Cevap gelmeden art arda gönderilebilecek en fazla mesaj sayısı. 0 = sınırsız." },
     broadcaster_free_daily_messages: { icon: MessageCircle, unit: "mesaj/gün", min: 0, max: 1000, description: "Yayıncının günlük ücretsiz otomatik (hi/auto) mesaj hakkı." },
     friend_message_free:      { icon: MessageCircle, unit: "1/0",     min: 0,  max: 1,    description: "Arkadaşlar (karşılıklı takipleşenler) arasında mesaj ücretsiz olsun mu? 1 açık, 0 kapalı." },
+    diamonds_per_usd:         { icon: Gem,           unit: "elmas",   min: 0,  max: 100000000, description: "Elmas çekim ekranında \"X elmas ≈ 1 USD\" olarak gösterilir. 0 girilirse kur ve USD karşılığı gösterilmez." },
 };
 
 function CommissionExample({ rate }: { rate: number }) {

@@ -3,6 +3,7 @@ import prisma from '@/lib/prisma';
 import { getCurrentUserId } from '@/lib/current-user';
 import { isWalletBlocked } from '@/lib/wallet-guard';
 import { WITHDRAWAL_STATUS_TEXT, getAmountOptions, withdrawFail } from '@/lib/withdrawal';
+import { getSetting } from '@/lib/app-settings';
 
 /** Ekran en fazla iki kayıt gösterir; biraz fazlasını veriyoruz. */
 const HISTORY_LIMIT = 10;
@@ -16,7 +17,8 @@ const HISTORY_LIMIT = 10;
  *       Kullanıcı Bearer token'dan belirlenir. Gövdedeki `user_id` isteğe bağlıdır; verilirse token sahibiyle aynı olmalıdır,
  *       değilse 403 `USER_MISMATCH`. Çekim yönetici tarafından kapatılmışsa 200 döner, `withdraw_blocked: true` ve
  *       `withdraw_methods: []` olur. Boş bakiye veya kayıt yokluğu hata değildir (200, boş alanlar).
- *       `withdrawals` en yeniden eskiye son 10 kayıttır; `status`: `Beklemede`, `Tamamlandı`, `Reddedildi`.
+ *       `diamonds_per_usd`: panelde girilen "kaç elmas = 1 USD" (0 = gösterme); `usd_per_diamond` bunun tersi
+ *       (0 iken null). `withdrawals` en yeniden eskiye son 10 kayıttır; `status`: `Beklemede`, `Tamamlandı`, `Reddedildi`.
  *       Hatalarda üst düzey `error_code` döner: `UNAUTHENTICATED` (401), `USER_MISMATCH` (403), `INTERNAL_SERVER_ERROR` (500).
  *     tags: [Mobile Diamond]
  *     security:
@@ -51,7 +53,7 @@ export async function POST(request: Request) {
         }
 
         const blocked = await isWalletBlocked(authId, 'withdraw');
-        const [wallet, methods, options, withdrawals] = await Promise.all([
+        const [wallet, methods, options, withdrawals, diamondsPerUsdRaw] = await Promise.all([
             prisma.wallet.findUnique({ where: { userId: authId }, select: { diamonds: true } }),
             blocked
                 ? Promise.resolve([])
@@ -62,7 +64,10 @@ export async function POST(request: Request) {
                 orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
                 take: HISTORY_LIMIT,
             }),
+            getSetting('diamonds_per_usd'),
         ]);
+        // Panelden ayarlanan kur; ayarlanmamışsa (0) uygulama kuru göstermez.
+        const diamondsPerUsd = Number.isFinite(diamondsPerUsdRaw) && diamondsPerUsdRaw > 0 ? Math.floor(diamondsPerUsdRaw) : 0;
 
         return NextResponse.json({
             status: true,
@@ -70,6 +75,8 @@ export async function POST(request: Request) {
             message: 'Elmas çekim merkezi verileri getirildi.',
             data: {
                 balance: wallet?.diamonds ?? 0,
+                diamonds_per_usd: diamondsPerUsd,
+                usd_per_diamond: diamondsPerUsd > 0 ? 1 / diamondsPerUsd : null,
                 withdraw_blocked: blocked,
                 withdraw_methods: methods.map(m => ({
                     id: m.id,
