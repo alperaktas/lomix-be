@@ -66,6 +66,8 @@ export async function GET(request: Request) {
 
         return NextResponse.json({
             status: true,
+            // Uygulamanin istek katmani message alani olmayan yaniti gecersiz sayiyor ("yuklenemedi").
+            message: 'Üyelik istekleri getirildi.',
             data: requests.map(r => ({
                 request_id: r.id,
                 status: r.status,
