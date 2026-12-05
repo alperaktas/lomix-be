@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { avatarUrl as defaultAvatarUrl } from '@/lib/default-avatar';
 import prisma from '@/lib/prisma';
 import { getCurrentUserId } from '@/lib/current-user';
 import { agencyRoleGuard } from '@/lib/agency-mobile';
@@ -54,7 +55,7 @@ export async function GET(request: Request) {
                 followers: applications.map(a => ({
                     user_id: String(a.user.id),
                     name: a.user.fullName || a.user.username,
-                    profile_picture_url: a.user.avatar || `https://i.pravatar.cc/150?u=${a.user.id}`,
+                    profile_picture_url: defaultAvatarUrl(a.user.avatar, request.url),
                     application_id: String(a.id),
                     application_type: a.applicationType,
                     note: a.note,

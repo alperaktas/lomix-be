@@ -1,4 +1,5 @@
 import { ApiResponseHelper } from '@/lib/api-response';
+import { avatarUrl as defaultAvatarUrl } from '@/lib/default-avatar';
 import prisma from '@/lib/prisma';
 import { getCurrentUserId } from '@/lib/current-user';
 
@@ -88,7 +89,7 @@ export async function POST(request: Request) {
                 name: u?.fullName || u?.username || '',
                 id: String(g.senderId),
                 score: String(score),
-                avatar: u?.avatar || `https://i.pravatar.cc/150?u=${g.senderId}`,
+                avatar: defaultAvatarUrl(u?.avatar, request.url),
             };
         });
 

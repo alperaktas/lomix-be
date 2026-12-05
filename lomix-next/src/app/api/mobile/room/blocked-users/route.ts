@@ -1,4 +1,5 @@
 import { ApiResponseHelper } from '@/lib/api-response';
+import { avatarUrl as defaultAvatarUrl } from '@/lib/default-avatar';
 import prisma from '@/lib/prisma';
 import { getCurrentUserId } from '@/lib/current-user';
 import { getRoomRole, canKick } from '@/lib/room-permissions';
@@ -66,7 +67,7 @@ export async function POST(request: Request) {
         const users = bans.map(b => ({
             userId: String(b.userId),
             username: b.user.username,
-            avatarUrl: b.user.avatar || `https://i.pravatar.cc/50?u=${b.userId}`,
+            avatarUrl: defaultAvatarUrl(b.user.avatar, request.url),
             gender: b.user.gender ?? null,
             level: b.user.level,
             isVip: b.user.isVip,

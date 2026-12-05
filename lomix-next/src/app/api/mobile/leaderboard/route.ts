@@ -3,6 +3,7 @@ import prisma from '@/lib/prisma';
 import { Prisma } from '@prisma/client';
 import { getCurrentUserId } from '@/lib/current-user';
 import { ROLE_STREAMER } from '@/lib/roles';
+import { avatarUrl } from '@/lib/default-avatar';
 
 type Period = 'daily' | 'weekly' | 'monthly' | 'all';
 
@@ -114,7 +115,7 @@ export async function GET(request: Request) {
                     room_id: room?.roomId ?? null,
                     room_name: room?.name ?? '',
                     owner_name: room?.owner?.fullName || room?.owner?.username || '',
-                    owner_avatar: room?.owner?.avatar || `https://i.pravatar.cc/150?u=${room?.roomId ?? g.roomId}`,
+                    owner_avatar: avatarUrl(room?.owner?.avatar, request.url),
                     score: formatScore(score),
                     viewer_count: room?.viewerCount ?? 0,
                     type: room?.type ?? 'voice',
@@ -146,7 +147,7 @@ export async function GET(request: Request) {
                     room_id: null,
                     room_name: null,
                     owner_name: u?.fullName || u?.username || '',
-                    owner_avatar: u?.avatar || `https://i.pravatar.cc/150?u=${g.senderId}`,
+                    owner_avatar: avatarUrl(u?.avatar, request.url),
                     score: formatScore(score),
                     viewer_count: score,
                     type: null,
@@ -194,7 +195,7 @@ export async function GET(request: Request) {
                     room_id: null,
                     room_name: null,
                     owner_name: u?.fullName || u?.username || '',
-                    owner_avatar: u?.avatar || `https://i.pravatar.cc/150?u=${g.receiverId}`,
+                    owner_avatar: avatarUrl(u?.avatar, request.url),
                     score: formatScore(score),
                     viewer_count: score,
                     type: null,
