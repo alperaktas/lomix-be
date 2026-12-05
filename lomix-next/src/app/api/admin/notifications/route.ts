@@ -49,7 +49,8 @@ export async function POST(request: Request) {
         if (body.trim().length > 1000) return NextResponse.json({ error: 'İçerik 1000 karakteri aşamaz.' }, { status: 400 });
         if (!AUDIENCES.includes(audience)) return NextResponse.json({ error: 'Geçersiz hedef kitle.' }, { status: 400 });
 
-        const base = { title: title.trim(), body: body.trim(), type: 'system', createdBy: admin.adminId };
+        // Panel duyurulari mobilde ayri kutuda (Lomix Mesajlari) listelenir.
+        const base = { title: title.trim(), body: body.trim(), type: 'system', category: 'lomix', createdBy: admin.adminId };
 
         // Panel bildirimleri telefona da push olarak gider (kayitli cihazi olanlara).
         const pushTo = (notificationId: number, userIds: number[]) => afterResponse(async () => {
@@ -62,7 +63,8 @@ export async function POST(request: Request) {
                     recipientId: String(userId),
                     senderId: '0',
                     senderName: 'Lomix',
-                    eventType: 'system',
+                    // Uygulama acikken dogru kutunun rozetini/listesini yenilemek icin otomatik bildirimlerden ayri tur.
+                    eventType: 'lomix_message',
                     title: base.title,
                     body: base.body,
                     refs: '{}',

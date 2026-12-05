@@ -1,14 +1,14 @@
 import { ApiResponseHelper } from '@/lib/api-response';
 import prisma from '@/lib/prisma';
 import { getCurrentUserId } from '@/lib/current-user';
-import { visibleNotificationsWhere } from '@/lib/notifications';
+import { appNotificationsWhere } from '@/lib/notifications';
 
 /**
  * @swagger
  * /api/mobile/notifications/read:
  *   post:
  *     summary: Bildirimi okundu işaretle
- *     description: '`id` verilirse o bildirim, `all: true` verilirse görünen tüm bildirimler okundu olur (idempotent).'
+ *     description: '`id` verilirse o bildirim, `all: true` verilirse Bildirimler kutusundaki tüm kayıtlar okundu olur (idempotent). Lomix Mesajları etkilenmez; onlar için `POST /api/mobile/lomix-messages/read`.'
  *     tags: [Mobile Notifications]
  *     security:
  *       - bearerAuth: []
@@ -37,7 +37,7 @@ export async function POST(request: Request) {
         const { id, all } = await request.json().catch(() => ({}));
         if (!all && !id) return ApiResponseHelper.error("id veya all zorunludur.", 400);
 
-        const where = await visibleNotificationsWhere(userId);
+        const where = await appNotificationsWhere(userId);
         if (!where) return ApiResponseHelper.error("Kullanıcı bulunamadı.", 404);
 
         if (all) {

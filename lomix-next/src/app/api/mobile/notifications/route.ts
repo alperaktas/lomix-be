@@ -1,7 +1,7 @@
 import { ApiResponseHelper } from '@/lib/api-response';
 import prisma from '@/lib/prisma';
 import { getCurrentUserId } from '@/lib/current-user';
-import { visibleNotificationsWhere } from '@/lib/notifications';
+import { appNotificationsWhere } from '@/lib/notifications';
 
 /**
  * @swagger
@@ -9,9 +9,10 @@ import { visibleNotificationsWhere } from '@/lib/notifications';
  *   get:
  *     summary: Bildirimlerim (gelen kutusu)
  *     description: |
- *       Kullanıcıya gönderilen genel, yayıncı, ajans ve kişiye özel bildirimleri en yeniden
- *       eskiye listeler. Üyelikten önce gönderilmiş toplu bildirimler gösterilmez.
- *       `meta.unread_count` toplam okunmamış sayısını verir.
+ *       Uygulamanın otomatik bildirimlerini (takip, yorum, arama, seviye, çekim, ajans...) en yeniden
+ *       eskiye listeler. Panelden gönderilen duyurular burada değil `GET /api/mobile/lomix-messages`
+ *       ucundadır; oda üyelik talepleri `room/member-requests` ucunda yönetildiği için listelenmez. Üyelikten önce gönderilmiş toplu bildirimler gösterilmez.
+ *       `meta.unread_count` yalnız bu kapsamın okunmamış sayısıdır.
  *     tags: [Mobile Notifications]
  *     security:
  *       - bearerAuth: []
@@ -34,7 +35,7 @@ export async function GET(request: Request) {
         const userId = await getCurrentUserId(request);
         if (!userId) return ApiResponseHelper.error("Yetkisiz erişim.", 401);
 
-        const where = await visibleNotificationsWhere(userId);
+        const where = await appNotificationsWhere(userId);
         if (!where) return ApiResponseHelper.error("Kullanıcı bulunamadı.", 404);
 
         const { searchParams } = new URL(request.url);

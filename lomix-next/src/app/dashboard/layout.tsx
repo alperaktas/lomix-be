@@ -42,6 +42,7 @@ const LABELS: Record<string, string> = {
     topics: 'Sıcak Konular',
     messages: 'Özel Mesajlar',
     'hi-messages': 'Hi Mesajları',
+    pages: 'Sayfalar',
     emojis: 'Emojiler',
     gifts: 'Hediyeler',
     'coin-packages': 'Coin Paketleri',

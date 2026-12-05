@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import { Prisma } from '@prisma/client';
 import { getCurrentUserId } from '@/lib/current-user';
+import { ROLE_STREAMER } from '@/lib/roles';
 
 type Period = 'daily' | 'weekly' | 'monthly' | 'all';
 
@@ -158,7 +159,7 @@ export async function GET(request: Request) {
             // Alıcısız eski oda hediyeleri oda sahibine yazılır; yeni oda hediyelerinde alıcı kayıtlıdır.
             const sinceSql = since ? Prisma.sql`AND created_at >= ${since.toISOString()}::timestamp` : Prisma.empty;
             const rows = await prisma.$queryRaw<{ user_id: number; diamonds: number }[]>(Prisma.sql`
-                SELECT user_id, SUM(diamonds)::float8 AS diamonds FROM (
+                SELECT e.user_id, SUM(e.diamonds)::float8 AS diamonds FROM (
                     SELECT receiver_id AS user_id, diamond_amount AS diamonds FROM gift_logs
                         WHERE receiver_id IS NOT NULL ${sinceSql}
                     UNION ALL
@@ -169,9 +170,11 @@ export async function GET(request: Request) {
                     SELECT user_id, diamond_amount AS diamonds FROM diamond_transactions
                         WHERE type IN ('message_earning', 'voice_call_earning', 'video_call_earning') ${sinceSql}
                 ) e
-                GROUP BY user_id
-                HAVING SUM(diamonds) > 0
-                ORDER BY SUM(diamonds) DESC, user_id ASC
+                -- Yayinci sekmesinde yalniz yayincilar (isStreamer ile ayni kural); ajans sahibi ve normal kullanici destekci sekmesinde.
+                JOIN users u ON u.id = e.user_id AND (u.is_broadcaster OR u.role = ${ROLE_STREAMER})
+                GROUP BY e.user_id
+                HAVING SUM(e.diamonds) > 0
+                ORDER BY SUM(e.diamonds) DESC, e.user_id ASC
                 LIMIT 18
             `);
             const grouped = rows.map(r => ({ receiverId: Number(r.user_id), _sum: { diamondAmount: Math.round(Number(r.diamonds)) } }));

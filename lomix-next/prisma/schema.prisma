@@ -1012,6 +1012,8 @@ model Notification {
   title        String
   body         String
   type         String             @default("system")
+  /// app: uygulamanin otomatik bildirimleri; lomix: panelden gonderilen duyurular (Lomix Mesajlari)
+  category     String             @default("app")
   audience     String
   agencyId     Int?               @map("agency_id")
   targetUserId Int?               @map("target_user_id")
@@ -1024,6 +1026,7 @@ model Notification {
 
   @@index([audience, createdAt])
   @@index([targetUserId])
+  @@index([category, createdAt])
   @@map("notifications")
 }
 
@@ -1032,6 +1035,8 @@ model NotificationRead {
   notificationId Int          @map("notification_id")
   userId         Int          @map("user_id")
   readAt         DateTime     @default(now()) @map("read_at")
+  /// Kullanici Lomix mesajini kendi listesinden sildi (toplu mesaj herkes icin tek satir oldugundan gercek silme yapilmaz).
+  hiddenAt       DateTime?    @map("hidden_at")
   notification   Notification @relation(fields: [notificationId], references: [id], onDelete: Cascade)
   user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -1144,6 +1149,19 @@ model HiMessage {
   updatedAt DateTime @updatedAt @map("updated_at")
 
   @@map("hi_messages")
+}
+
+/// Panelden yonetilen herkese acik sayfalar (gizlilik politikasi, kullanim kosullari...). /sayfa/<slug> adresinde yayinlanir.
+model SitePage {
+  id          Int      @id @default(autoincrement())
+  slug        String   @unique
+  title       String
+  content     String
+  isPublished Boolean  @default(true) @map("is_published")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  @@map("site_pages")
 }
 
 model AgencyMembership {

@@ -3,6 +3,7 @@ import prisma from '@/lib/prisma';
 import { getCurrentUserId } from '@/lib/current-user';
 import { getRoomRole, canUpdateRoomSettings } from '@/lib/room-permissions';
 import { logRoomEvent } from '@/lib/room-log';
+import { sendAdminSignalEvent } from '@/lib/agora';
 
 type ThemeRow = {
     themeId: string;
@@ -150,6 +151,8 @@ export async function POST(request: Request) {
         });
 
         logRoomEvent(room.id, userId, 'THEME_UPDATED', null, theme.themeId);
+        // Odadakiler temayi aninda gorsun: istemciler bu olayi yalniz sunucudan kabul edip oda bilgisini yeniler.
+        await sendAdminSignalEvent(room.roomId, { type: 'SETTINGS_UPDATED', roomId: room.roomId, roomTheme: theme.themeId });
 
         return ApiResponseHelper.success(
             {

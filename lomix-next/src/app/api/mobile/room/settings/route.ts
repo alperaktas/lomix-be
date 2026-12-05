@@ -3,6 +3,7 @@ import prisma from '@/lib/prisma';
 import { getCurrentUserId } from '@/lib/current-user';
 import { uploadRoomThumbnail } from '@/lib/room-thumbnail';
 import { logRoomEvent } from '@/lib/room-log';
+import { sendAdminSignalEvent } from '@/lib/agora';
 
 /**
  * @swagger
@@ -139,6 +140,8 @@ export async function POST(request: Request) {
         if (updateData.blockKickSettings !== undefined) rtm_event.blockKickSettings = updated.blockKickSettings;
 
         logRoomEvent(room.id, userId, 'SETTINGS_UPDATED');
+        // Ayar degisikligi (ad, tema, mikrofon kurali...) odadakilere aninda yansir; istemciler oda bilgisini yeniler.
+        await sendAdminSignalEvent(updated.roomId, { ...rtm_event, roomId: updated.roomId });
 
         return ApiResponseHelper.success({
             room_id: updated.roomId,

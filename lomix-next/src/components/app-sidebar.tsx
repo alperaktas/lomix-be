@@ -84,6 +84,7 @@ const data: { navMain: NavItem[] } = {
         { title: "Sıcak Konular", url: "/dashboard/anlar/topics" },
         { title: "Özel Mesajlar", url: "/dashboard/messages" },
         { title: "Hi Mesajları", url: "/dashboard/settings/hi-messages" },
+        { title: "Sayfalar", url: "/dashboard/settings/pages" },
         { title: "Emojiler", url: "/dashboard/emojis" },
       ],
     },

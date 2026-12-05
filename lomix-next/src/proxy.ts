@@ -142,7 +142,9 @@ export async function proxy(request: NextRequest) {
             '/api/mobile/auth/logout',
             '/api/mobile/auth/google',
             '/api/mobile/auth/facebook',
-            '/api/mobile/auth/apple'
+            '/api/mobile/auth/apple',
+            // Yayindaki sayfa basliklari ve baglantilari (gizlilik politikasi vb.); salt okunur.
+            '/api/mobile/pages'
         ];
 
         if (publicMobilePaths.some(p => pathname.startsWith(p))) {

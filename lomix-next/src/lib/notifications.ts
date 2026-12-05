@@ -3,11 +3,15 @@ import prisma from '@/lib/prisma';
 
 export type NotificationAudience = 'all' | 'broadcasters' | 'agency' | 'user';
 
+/** app: uygulamanin otomatik bildirimleri; lomix: panelden elle gonderilen duyurular. */
+export type NotificationCategory = 'app' | 'lomix';
+
 export async function createNotification(input: {
     audience: NotificationAudience;
     title: string;
     body: string;
     type?: string;
+    category?: NotificationCategory;
     agencyId?: number | null;
     targetUserId?: number | null;
     data?: Prisma.InputJsonValue;
@@ -19,6 +23,7 @@ export async function createNotification(input: {
             title: input.title,
             body: input.body,
             type: input.type ?? 'system',
+            category: input.category ?? 'app',
             agencyId: input.agencyId ?? null,
             targetUserId: input.targetUserId ?? null,
             data: input.data,
@@ -57,4 +62,23 @@ export async function visibleNotificationsWhere(userId: number): Promise<Prisma.
             { audience: 'user', targetUserId: userId },
         ],
     };
+}
+
+/** Bildirimler kutusu: otomatik bildirimler. Oda uyelik talepleri kendi ekranlarinda (room/member-requests) yonetildigi icin dahil degil. */
+export async function appNotificationsWhere(userId: number): Promise<Prisma.NotificationWhereInput | null> {
+    const visible = await visibleNotificationsWhere(userId);
+    if (!visible) return null;
+    return { AND: [visible, { category: 'app' }, { type: { not: 'room_request' } }] };
+}
+
+/** Lomix Mesajlari kutusu: panelden gonderilen duyurular, kullanicinin kendi listesinden sildikleri haric. */
+export async function lomixMessagesWhere(userId: number): Promise<Prisma.NotificationWhereInput | null> {
+    const visible = await visibleNotificationsWhere(userId);
+    if (!visible) return null;
+    return { AND: [visible, { category: 'lomix' }, { reads: { none: { userId, hiddenAt: { not: null } } } }] };
+}
+
+/** Okunmamis filtresi; gizlenen satir da okundu sayilir (silerken okundu yazilir). */
+export function unreadWhere(where: Prisma.NotificationWhereInput, userId: number): Prisma.NotificationWhereInput {
+    return { AND: [where, { reads: { none: { userId } } }] };
 }
