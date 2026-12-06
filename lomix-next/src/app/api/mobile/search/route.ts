@@ -1,12 +1,16 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
+import { avatarUrl } from '@/lib/default-avatar';
 
 /**
  * @swagger
  * /api/mobile/search:
  *   post:
- *     summary: ID'ye Göre Arama (Kullanıcı veya Oda)
- *     description: Kullanıcı ID'si veya Oda ID'sine (roomId) göre tam eşleşme araması yapar.
+ *     summary: Kullanıcı veya oda arama (ad ya da ID)
+ *     description: |
+ *       Sorgu sayıysa önce ID tam eşleşmesi (kullanıcı ID / oda roomId) gelir; ardından ad içinde geçenler
+ *       (kullanıcı: kullanıcı adı, takma ad, ad soyad; oda: oda adı), büyük/küçük harf duyarsız, en fazla 20 sonuç.
+ *       Kapatılmış hesaplar listelenmez.
  *     tags: [Mobile Search]
  *     security:
  *       - bearerAuth: []
@@ -65,10 +69,13 @@ import prisma from '@/lib/prisma';
  *                       mode:
  *                         type: string
  */
+const MAX_RESULTS = 20;
+
 export async function POST(request: Request) {
     try {
-        const body = await request.json();
-        const { query, category } = body;
+        const body = await request.json().catch(() => null);
+        const query = typeof body?.query === 'string' ? body.query.trim() : '';
+        const category = typeof body?.category === 'string' ? body.category.toLowerCase() : '';
 
         if (!query || !category) {
             return NextResponse.json({
@@ -77,60 +84,64 @@ export async function POST(request: Request) {
             }, { status: 400 });
         }
 
+        const numeric = /^\d+$/.test(query) ? query : null;
         let results: any[] = [];
 
-        // Normalize category for flexible matching
-        const normalizedCategory = category.toLowerCase();
-
-        if (normalizedCategory === "kullanıcı" || normalizedCategory === "user") {
-            const userId = parseInt(query, 10);
-            
-            if (isNaN(userId)) {
-                return NextResponse.json({
-                    status: true,
-                    message: "Arama sonuçları listelendi.",
-                    data: []
-                });
-            }
-
-            const user = await prisma.user.findUnique({
-                where: { id: userId }
+        if (category === "kullanıcı" || category === "user") {
+            const idNum = numeric ? Number(numeric) : null;
+            const users = await prisma.user.findMany({
+                where: {
+                    status: { not: 'deleted' },
+                    OR: [
+                        ...(idNum && Number.isSafeInteger(idNum) ? [{ id: idNum }] : []),
+                        { username: { contains: query, mode: 'insensitive' as const } },
+                        { nickname: { contains: query, mode: 'insensitive' as const } },
+                        { fullName: { contains: query, mode: 'insensitive' as const } },
+                    ],
+                },
+                select: { id: true, username: true, nickname: true, fullName: true, avatar: true },
+                take: MAX_RESULTS,
             });
-
-            if (user) {
-                results = [{
-                    id: String(user.id),
-                    type: "people",
-                    name: user.fullName || user.username,
-                    display_id: String(user.id),
-                    avatar_url: user.avatar || "/img/default-avatar.png",
-                    room_id: "",
-                    owner_id: "",
-                    viewer_count: 0,
-                    is_live: false,
-                    mode: ""
-                }];
-            }
-        } else if (normalizedCategory === "oda" || normalizedCategory === "room") {
-            const room = await prisma.room.findUnique({
-                where: { roomId: query }
+            // ID tam eşleşmesi en üstte
+            users.sort((a, b) => Number(String(b.id) === numeric) - Number(String(a.id) === numeric));
+            results = users.map(user => ({
+                id: String(user.id),
+                type: "people",
+                name: user.nickname || user.fullName || user.username,
+                display_id: String(user.id),
+                avatar_url: avatarUrl(user.avatar, request.url),
+                room_id: "",
+                owner_id: "",
+                viewer_count: 0,
+                is_live: false,
+                mode: ""
+            }));
+        } else if (category === "oda" || category === "room") {
+            const rooms = await prisma.room.findMany({
+                where: {
+                    OR: [
+                        ...(numeric ? [{ roomId: numeric }] : []),
+                        { name: { contains: query, mode: 'insensitive' as const } },
+                    ],
+                },
+                orderBy: [{ isLive: 'desc' }, { viewerCount: 'desc' }],
+                take: MAX_RESULTS,
             });
-
-            if (room) {
-                results = [{
-                    id: String(room.id),
-                    type: "room",
-                    name: room.name,
-                    display_id: room.roomId,
-                    avatar_url: room.thumbnailUrl || "/img/default-room.png",
-                    room_id: room.roomId,
-                    owner_id: String(room.ownerId),
-                    viewer_count: room.viewerCount,
-                    level: room.level ?? null,
-                    is_live: room.isLive,
-                    mode: room.mode
-                }];
-            }
+            rooms.sort((a, b) => Number(b.roomId === numeric) - Number(a.roomId === numeric));
+            const origin = new URL(request.url).origin;
+            results = rooms.map(room => ({
+                id: String(room.id),
+                type: "room",
+                name: room.name,
+                display_id: room.roomId,
+                avatar_url: room.thumbnailUrl || `${origin}/img/default-avatar.svg`,
+                room_id: room.roomId,
+                owner_id: String(room.ownerId),
+                viewer_count: room.viewerCount,
+                level: room.level ?? null,
+                is_live: room.isLive,
+                mode: room.mode
+            }));
         } else {
             return NextResponse.json({
                 status: false,
@@ -140,15 +151,15 @@ export async function POST(request: Request) {
 
         return NextResponse.json({
             status: true,
-            message: "Arama sonuçları listelendi.",
+            message: results.length ? "Arama sonuçları listelendi." : "Sonuç bulunamadı.",
             data: results
         });
 
-    } catch (error: any) {
+    } catch (error) {
         console.error("Search API Error:", error);
         return NextResponse.json({
             status: false,
-            message: error.message || "Arama sırasında bir hata oluştu."
+            message: "Arama sırasında bir hata oluştu."
         }, { status: 500 });
     }
 }

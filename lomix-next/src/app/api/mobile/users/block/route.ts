@@ -1,6 +1,7 @@
 import { ApiResponseHelper } from '@/lib/api-response';
 import prisma from '@/lib/prisma';
 import { getCurrentUserId } from '@/lib/current-user';
+import { avatarUrl } from '@/lib/default-avatar';
 
 /**
  * @swagger
@@ -52,5 +53,49 @@ export async function POST(request: Request) {
         return ApiResponseHelper.success(null, "Kullanıcı başarıyla engellendi.");
     } catch (error: any) {
         return ApiResponseHelper.error(error.message, 500);
+    }
+}
+
+/**
+ * @swagger
+ * /api/mobile/users/block:
+ *   get:
+ *     summary: Engellediğim kullanıcılar
+ *     description: Giriş yapan kullanıcının engellediği kişiler, en son engellenen önce. Engeli kaldırmak için aynı uca POST.
+ *     tags: [Mobile Users]
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       200:
+ *         description: Engellenen kullanıcılar getirildi
+ */
+export async function GET(request: Request) {
+    try {
+        const userId = await getCurrentUserId(request);
+        if (!userId) return ApiResponseHelper.error("Yetkisiz erişim.", 401);
+
+        const blocks = await prisma.userBlock.findMany({
+            where: { userId },
+            orderBy: { createdAt: 'desc' },
+            take: 200,
+            select: {
+                createdAt: true,
+                blocked: { select: { id: true, username: true, nickname: true, fullName: true, avatar: true } },
+            },
+        });
+
+        return ApiResponseHelper.success(
+            blocks.map(b => ({
+                user_id: b.blocked.id,
+                name: b.blocked.nickname || b.blocked.fullName || b.blocked.username,
+                username: b.blocked.username,
+                avatar_url: avatarUrl(b.blocked.avatar, request.url),
+                blocked_at: b.createdAt.toISOString(),
+            })),
+            "Engellenen kullanıcılar getirildi.",
+        );
+    } catch (error) {
+        console.error('mobile users/block GET', error);
+        return ApiResponseHelper.error("Engellenen kullanıcılar getirilemedi.", 500);
     }
 }

@@ -49,24 +49,14 @@ export async function GET(request: Request) {
         });
 
         return ApiResponseHelper.success({
-            banners: databaseBanners.length > 0 ? databaseBanners.map(b => ({
+            // Banner yoksa boş liste: eskiden sahte "Önemli Güncellemeler" banner'ı dönüyordu.
+            banners: databaseBanners.map(b => ({
                 id: b.id,
                 title: b.title,
                 image_url: b.imageUrl,
                 action_url: b.actionUrl,
                 background_colors: ["#1A237E", "#000000"]
-            })) : [
-                {
-                    "id": 101,
-                    "title": "Önemli Güncellemeler",
-                    "image_url": "https://api.lomix.com/uploads/banner_update.png",
-                    "action_url": "https://lomix.com/updates",
-                    "background_colors": [
-                        "#4A0000",
-                        "#B71C1C"
-                    ]
-                }
-            ],
+            })),
             rooms: rooms.map(room => ({
                 id: room.roomId,
                 name: room.name,

@@ -890,6 +890,51 @@
         "summary": "Apple ile giriş/kayıt"
       }
     },
+    "/api/mobile/auth/change-password": {
+      "post": {
+        "summary": "Şifre değiştir (giriş yapmış kullanıcı)",
+        "description": "Mevcut şifre doğrulanır, yeni şifre kaydedilir. Google/Apple ile kayıt olanlar mevcut şifrelerini\nbilmediği için \"Şifremi unuttum\" akışını kullanmalıdır.\n",
+        "tags": [
+          "Mobile Auth"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "current_password",
+                  "new_password"
+                ],
+                "properties": {
+                  "current_password": {
+                    "type": "string"
+                  },
+                  "new_password": {
+                    "type": "string",
+                    "minLength": 6
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Şifre değiştirildi"
+          },
+          "400": {
+            "description": "Eksik/kısa şifre veya mevcut şifre hatalı"
+          }
+        }
+      }
+    },
     "/api/mobile/auth/facebook": {
       "post": {
         "summary": "Facebook ile giriş/kayıt"
@@ -1867,7 +1912,7 @@
     "/api/mobile/diamond/withdrawal-center": {
       "post": {
         "summary": "Elmas çekim merkezi ekranı verileri",
-        "description": "Kullanıcı Bearer token'dan belirlenir. Gövdedeki `user_id` isteğe bağlıdır; verilirse token sahibiyle aynı olmalıdır,\ndeğilse 403 `USER_MISMATCH`. Çekim yönetici tarafından kapatılmışsa 200 döner, `withdraw_blocked: true` ve\n`withdraw_methods: []` olur. Boş bakiye veya kayıt yokluğu hata değildir (200, boş alanlar).\n`withdrawals` en yeniden eskiye son 10 kayıttır; `status`: `Beklemede`, `Tamamlandı`, `Reddedildi`.\nHatalarda üst düzey `error_code` döner: `UNAUTHENTICATED` (401), `USER_MISMATCH` (403), `INTERNAL_SERVER_ERROR` (500).\n",
+        "description": "Kullanıcı Bearer token'dan belirlenir. Gövdedeki `user_id` isteğe bağlıdır; verilirse token sahibiyle aynı olmalıdır,\ndeğilse 403 `USER_MISMATCH`. Çekim yönetici tarafından kapatılmışsa 200 döner, `withdraw_blocked: true` ve\n`withdraw_methods: []` olur. Boş bakiye veya kayıt yokluğu hata değildir (200, boş alanlar).\n`diamonds_per_usd`: panelde girilen \"kaç elmas = 1 USD\" (0 = gösterme); `usd_per_diamond` bunun tersi\n(0 iken null). `withdrawals` en yeniden eskiye son 10 kayıttır; `status`: `Beklemede`, `Tamamlandı`, `Reddedildi`.\nHatalarda üst düzey `error_code` döner: `UNAUTHENTICATED` (401), `USER_MISMATCH` (403), `INTERNAL_SERVER_ERROR` (500).\n",
         "tags": [
           "Mobile Diamond"
         ],
@@ -2140,6 +2185,120 @@
         }
       }
     },
+    "/api/mobile/lomix-messages/read": {
+      "post": {
+        "summary": "Lomix mesajını okundu işaretle",
+        "description": "`id` verilirse o mesaj, `all: true` verilirse tüm Lomix mesajları okundu olur (idempotent). Bildirimler kutusu etkilenmez.",
+        "tags": [
+          "Mobile Notifications"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "integer"
+                  },
+                  "all": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Okundu olarak işaretlendi"
+          },
+          "404": {
+            "description": "Mesaj bulunamadı"
+          }
+        }
+      }
+    },
+    "/api/mobile/lomix-messages": {
+      "get": {
+        "summary": "Lomix Mesajları (panelden gönderilen duyurular)",
+        "description": "Yönetim panelinden herkese, yayıncılara, ajansa veya seçili kullanıcılara gönderilen mesajları\nen yeniden eskiye listeler. Kullanıcının sildikleri gösterilmez. `meta.unread_count` bu kutunun\nokunmamış sayısıdır. Telefon bildiriminde `eventType: lomix_message` gelir.\n",
+        "tags": [
+          "Mobile Notifications"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "page",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "type": "integer",
+              "description": "Varsayılan 20, en fazla 50"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Mesajlar getirildi"
+          }
+        }
+      },
+      "delete": {
+        "summary": "Lomix mesajını sil",
+        "description": "`id` (gövdede veya `?id=`) verilirse o mesaj, verilmezse (gövdesiz istek veya `all: true`)\ntüm Lomix mesajları yalnız bu kullanıcının listesinden kaldırılır; başka kullanıcıları\netkilemez. Silinen mesaj okundu sayılır.\n",
+        "tags": [
+          "Mobile Notifications"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "integer"
+                  },
+                  "all": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Silindi"
+          },
+          "404": {
+            "description": "Mesaj bulunamadı"
+          }
+        }
+      }
+    },
     "/api/mobile/messages/clear": {
       "post": {
         "summary": "Mesaj Kutusunu Temizle",
@@ -2399,7 +2558,7 @@
     "/api/mobile/notifications/read": {
       "post": {
         "summary": "Bildirimi okundu işaretle",
-        "description": "`id` verilirse o bildirim, `all: true` verilirse görünen tüm bildirimler okundu olur (idempotent).",
+        "description": "`id` verilirse o bildirim, `all: true` verilirse Bildirimler kutusundaki tüm kayıtlar okundu olur (idempotent). Lomix Mesajları etkilenmez; onlar için `POST /api/mobile/lomix-messages/read`.",
         "tags": [
           "Mobile Notifications"
         ],
@@ -2439,7 +2598,7 @@
     "/api/mobile/notifications": {
       "get": {
         "summary": "Bildirimlerim (gelen kutusu)",
-        "description": "Kullanıcıya gönderilen genel, yayıncı, ajans ve kişiye özel bildirimleri en yeniden\neskiye listeler. Üyelikten önce gönderilmiş toplu bildirimler gösterilmez.\n`meta.unread_count` toplam okunmamış sayısını verir.\n",
+        "description": "Uygulamanın otomatik bildirimlerini (takip, yorum, arama, seviye, çekim, ajans...) en yeniden\neskiye listeler. Panelden gönderilen duyurular burada değil `GET /api/mobile/lomix-messages`\nucundadır; oda üyelik talepleri `room/member-requests` ucunda yönetildiği için listelenmez. Üyelikten önce gönderilmiş toplu bildirimler gösterilmez.\n`meta.unread_count` yalnız bu kapsamın okunmamış sayısıdır.\n",
         "tags": [
           "Mobile Notifications"
         ],
@@ -2475,6 +2634,7 @@
     "/api/mobile/notifications/unread-count": {
       "get": {
         "summary": "Okunmamış bildirim sayısı (rozet için)",
+        "description": "`unread_count` Bildirimler kutusu (oda üyelik talepleri ve Lomix Mesajları hariç), `unread_lomix` Lomix Mesajları, `unread_messages` özel mesajlar, `total` = unread_count + unread_messages.",
         "tags": [
           "Mobile Notifications"
         ],
@@ -2486,6 +2646,20 @@
         "responses": {
           "200": {
             "description": "Sayı getirildi"
+          }
+        }
+      }
+    },
+    "/api/mobile/pages": {
+      "get": {
+        "summary": "Yayındaki sayfalar (gizlilik politikası, kullanım koşulları...)",
+        "description": "Panelden yönetilen ve yayında olan sayfaların başlık ve bağlantılarını döner. Giriş gerektirmez\n(kayıt ekranında da gösterilebilir). `url` tarayıcıda/WebView'da açılacak tam adrestir.\n",
+        "tags": [
+          "Mobile Settings"
+        ],
+        "responses": {
+          "200": {
+            "description": "Sayfalar getirildi"
           }
         }
       }
@@ -2803,6 +2977,43 @@
           },
           "400": {
             "description": "Doğrulama hatası"
+          }
+        }
+      }
+    },
+    "/api/mobile/profile/delete": {
+      "post": {
+        "summary": "Hesabımı kapat (anonimleştirme)",
+        "description": "Hesap geri dönülmez şekilde kapatılır: ad, e-posta, telefon, avatar, fotoğraflar, anlar, hikayeler,\ntakip/arkadaşlık/engel ilişkileri ve cihaz kayıtları silinir; giriş kapanır (status = deleted).\nHediye, çekim, satın alma ve mesaj kayıtları muhasebe için anonim kullanıcıya bağlı kalır.\nCoin ve elmas bakiyesi sıfırlanır. Uygulama onay için `confirm: true` göndermelidir.\n",
+        "tags": [
+          "Mobile Profile"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "confirm"
+                ],
+                "properties": {
+                  "confirm": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Hesap kapatıldı"
           }
         }
       }
@@ -4803,8 +5014,8 @@
     },
     "/api/mobile/search": {
       "post": {
-        "summary": "ID'ye Göre Arama (Kullanıcı veya Oda)",
-        "description": "Kullanıcı ID'si veya Oda ID'sine (roomId) göre tam eşleşme araması yapar.",
+        "summary": "Kullanıcı veya oda arama (ad ya da ID)",
+        "description": "Sorgu sayıysa önce ID tam eşleşmesi (kullanıcı ID / oda roomId) gelir; ardından ad içinde geçenler\n(kullanıcı: kullanıcı adı, takma ad, ad soyad; oda: oda adı), büyük/küçük harf duyarsız, en fazla 20 sonuç.\nKapatılmış hesaplar listelenmez.\n",
         "tags": [
           "Mobile Search"
         ],
@@ -5209,6 +5420,23 @@
         "responses": {
           "200": {
             "description": "Kullanıcı başarıyla engellendi"
+          }
+        }
+      },
+      "get": {
+        "summary": "Engellediğim kullanıcılar",
+        "description": "Giriş yapan kullanıcının engellediği kişiler, en son engellenen önce. Engeli kaldırmak için aynı uca POST.",
+        "tags": [
+          "Mobile Users"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Engellenen kullanıcılar getirildi"
           }
         }
       }

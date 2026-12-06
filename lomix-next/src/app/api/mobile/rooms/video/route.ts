@@ -30,10 +30,10 @@ export async function GET() {
             take: 20
         });
 
-        let finalRooms = videoRooms.map(room => ({
+        const finalRooms = videoRooms.map(room => ({
             id: room.roomId,
             name: room.name,
-            thumbnail_url: room.thumbnailUrl || "https://picsum.photos/400/200",
+            thumbnail_url: room.thumbnailUrl || null,
             min_level: room.minLevel ?? 0,
             type: room.type,
             tags: room.tags.map(tag => ({
@@ -42,39 +42,21 @@ export async function GET() {
             }))
         }));
 
-        // Eğer oda yoksa 5 tane random mock oda dön
-        if (finalRooms.length === 0) {
-            const mockNames = ["Sohbet Odası", "Eğlence Vakti", "Canlı Yayın", "Gece Muhabbeti", "Yeni Dostluklar"];
-            const mockTags = [
-                { text: "Eğlence", color_hex: "#FF4081" },
-                { text: "Sohbet", color_hex: "#3F51B5" },
-                { text: "Oyun", color_hex: "#4CAF50" },
-                { text: "Müzik", color_hex: "#FFC107" },
-                { text: "Yeni", color_hex: "#9C27B0" }
-            ];
-
-            finalRooms = Array.from({ length: 5 }).map((_, i) => ({
-                id: `mock_${i + 1}`,
-                name: mockNames[i],
-                thumbnail_url: `https://picsum.photos/seed/room${i + 1}/400/200`,
-                min_level: 1,
-                type: "video",
-                tags: [mockTags[i]]
-            }));
-        }
+        // Bannerlar panelden (Oda bannerları); sabit/sahte banner yok.
+        const banners = await prisma.roomBanner.findMany({
+            where: { isActive: true },
+            orderBy: { createdAt: 'desc' },
+            take: 5
+        });
 
         return ApiResponseHelper.success({
-            banners: [
-                {
-                    "id": 201,
-                    "title": "Video Gecesi Etkinliği",
-                    "image_url": "https://admin.lomixlive.com:3000/uploads/banner_video.png",
-                    "background_colors": [
-                        "#1A237E",
-                        "#000000"
-                    ]
-                }
-            ],
+            banners: banners.map(b => ({
+                id: b.id,
+                title: b.title,
+                image_url: b.imageUrl,
+                action_url: b.actionUrl,
+                background_colors: ["#1A237E", "#000000"]
+            })),
             rooms: finalRooms
         }, "Video odaları başarıyla getirildi.");
     } catch (error: any) {

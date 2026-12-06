@@ -28,6 +28,11 @@ export async function checkUserBanStatus(userId: number): Promise<BanStatus> {
 
         const now = new Date();
 
+        // 0. Kullanıcının kendi kapattığı hesap: giriş ve eski oturumlar kapanır.
+        if (user.status === 'deleted') {
+            return { banned: true, message: 'Bu hesap kapatılmış.' };
+        }
+
         // 1. Permanent Ban check
         if (user.isPermanentBan || user.status === 'suspended') {
             return {
